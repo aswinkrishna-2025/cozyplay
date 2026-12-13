@@ -107,6 +107,91 @@ let shade=c.createLinearGradient(0,0,355,0)
 shade.addColorStop(0,'#100f29ba');shade.addColorStop(.55,'#23173994');shade.addColorStop(1,'#24143400')
 box(0,0,512,288,shade)
 for(let [x,y] of [[54,34],[152,64],[243,48],[290,120],[389,24],[269,201],[418,88],[90,190]])star(x,y,2,'#ffdced')
+// Keep the movie separate. Each room gets its own pixel-art backdrop.
+const original=get('scene')
+const ramps=[
+ null,
+ ['#08091c','#171637','#29295b','#444788','#7c76c0','#d8c0ff','#fff8fb'],
+ ['#04131c','#0c2233','#124551','#19706f','#43b69e','#a0f5ce','#fffbd7'],
+ ['#1b0e18','#352033','#6e3540','#b85c3e','#ec944a','#ffd38a','#fff8da'],
+ ['#071125','#14263c','#254967','#4776a2','#86bde3','#ceedff','#fffefe'],
+ ['#1b0b24','#391932','#712853','#ad4472','#e97c9c','#ffbeca','#fff4ed']
+]
+window.roomScenes=ramps.map((ramp,id)=>{
+ const art=document.createElement('canvas')
+ art.width=512;art.height=288
+ c=art.getContext('2d');c.drawImage(original,0,0)
+ if(!ramp)return art
+ const pixels=c.getImageData(0,0,512,288),data=pixels.data
+ const colors=ramp.map(v=>v.slice(1).match(/../g).map(x=>parseInt(x,16)))
+ const table=Array.from({length:256},(_,v)=>{
+  const t=v*6/255,k=Math.min(5,Math.floor(t))
+  return colors[k].map((n,j)=>Math.round(n+(colors[k+1][j]-n)*(t-k)))
+ })
+ for(let k=0;k<data.length;k+=4){
+  const rgb=table[(data[k]*3+data[k+1]*4+data[k+2])>>3]
+  data[k]=rgb[0];data[k+1]=rgb[1];data[k+2]=rgb[2]
+ }
+ c.putImageData(pixels,0,0)
+ function light(x,y,r,tint){
+  const g=c.createRadialGradient(x,y,0,x,y,r)
+  g.addColorStop(0,tint);g.addColorStop(1,tint.slice(0,7)+'00')
+  box(x-r,y-r,r*2,r*2,g)
+ }
+ if(id===1){
+  for(let y=-33;y<=33;y++)for(let x=-34;x<=34;x++){
+   if(x*x+y*y<1170&&(x-13)**2+(y+10)**2<1120)box(359+x,119+y,1,1,'#59569a')
+  }
+  for(const [x,y] of [[250,60],[419,40],[148,36],[312,86]]){
+   for(let i=0;i<41;i++)box(x+i,y-Math.floor(i/2),2,1,'rgba(210,200,255,'+(1-i/41)+')')
+   star(x,y,2,'#fff8f0')
+  }
+ }
+ if(id===2){
+  for(let band=0;band<2;band++)for(let x=0;x<512;x+=2){
+   const y=53+band*18+Math.sin(x/44+band)*20+Math.sin(x/19)*6
+   const g=c.createLinearGradient(0,y-65,0,y+9)
+   g.addColorStop(0,'#4fffff00');g.addColorStop(.86,band?'#6effab':'#5fefff');g.addColorStop(1,'#60ffd400')
+   c.globalAlpha=(.2+rand()*.23)*Math.min(1,x/232)
+   box(x,y-65,2,75,g)
+  }
+  c.globalAlpha=1
+ }
+ if(id===3){
+  for(let x=0;x<512;x++){
+   const y=9+27*Math.abs(Math.sin(x/87))
+   box(x,y,1,2,'#2b1725')
+   if(x%26===11){
+    box(x-1,y,3,6,'#3d1a20');light(x,y+9,16,'#ffb244b0')
+    box(x-2,y+6,5,6,'#ffbe56');box(x-1,y+7,3,4,'#fff5c6')
+   }
+  }
+  for(let i=0;i<40;i++)star(214+rand()*282,147+rand()*92,1,'#ffdb7b')
+ }
+ if(id===4){
+  for(let i=0;i<490;i++){
+   const x=rand()*512,y=rand()*270
+   if(x<240&&y>60&&y<206)continue
+   const size=i%11?1:2
+   box(x,y,size,size,i%3?'#f2fdff99':'#eefaff')
+  }
+  for(let x=0;x<512;x++)if(x<303||x>401)box(x,240+Math.sin(x/54)*9-Math.max(0,x-404)*.28,1,4+rand()*5,'#bad9f5')
+ }
+ if(id===5){
+  const petals=['#ffb5cc','#d76392','#f38cb1','#ffe2e8']
+  for(const side of [0,512])for(let i=0;i<90;i++){
+   const d=rand()*153,x=side?512-d:d,y=rand()*(71-d*.38)-8
+   for(let j=0;j<16;j++)box(x+rand()*22-11,y+rand()*14-7,4+rand()*4,3+rand()*4,petals[Math.floor(rand()*3)])
+  }
+  for(let i=0;i<64;i++){
+   const x=rand()*512,y=rand()*250
+   if(x<242&&y>63&&y<205)continue
+   box(x,y,3,2,'#ffb6ce');box(x+2,y-1,2,2,'#ffe4e9')
+  }
+ }
+ heart(354,163,1.5)
+ return art
+})
 function avatar(el,fur){
  c=el.getContext('2d');c.clearRect(0,0,16,16)
  for(let i=0;i<3;i++){box(2,3+i,i+1,1,fur);box(13-i,3+i,i+1,1,fur)}

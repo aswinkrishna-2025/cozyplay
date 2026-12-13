@@ -11,7 +11,7 @@ const host=key(),port=Number(process.env.PORT||4173)
 const online=process.argv.includes('--online')
 const ip=Object.values(networkInterfaces()).flat().find(i=>i.family==='IPv4'&&!i.internal&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(i.address))?.address
 let base=process.env.PUBLIC_URL||(online?'':ip?'http://'+ip+':'+port:'')
-let guest=key(),seat='',last={host:0,guest:0},movie=null,chat=[],seq=0,busy=false
+let guest=key(),seat='',last={host:0,guest:0},movie=null,chat=[],theme=0,seq=0,busy=false
 const clock=roomClock()
 const dir=mkdtempSync(join(tmpdir(),'cozy-'))
 const streams=new Map()
@@ -80,14 +80,16 @@ const server=http.createServer(async(req,res)=>{
  if(role==='guest'&&(guest!==token||client!==seat))return send(403)
  if(path==='/control'&&role==='host'&&movie&&d.id===movie.id&&Number.isFinite(d.at)&&d.at>=0){
  clock.set(d.at,!!d.running)
+ }else if(path==='/theme'&&Number.isInteger(d.theme)&&d.theme>=0&&d.theme<6){
+ theme=d.theme
  }else if(path==='/chat'&&typeof d.text==='string'&&d.text.trim()){
  chat.push({id:++seq,role,text:d.text.trim().slice(0,400),reaction:!!d.reaction});chat=chat.slice(-80)
  }else if(path==='/end'&&role==='host'&&!busy){
- erase(movie?.id);movie=null;stop();chat=[];guest=key();last.guest=0;seat=''
+ erase(movie?.id);movie=null;stop();chat=[];theme=0;guest=key();last.guest=0;seat=''
  }else if(path!=='/state')return send(400)
  const other=Date.now()-last[role==='host'?'guest':'host']<12000
  const play=clock.state()
- send(200,{role,movie,chat,play,other,invite:role==='host'&&base?base+'/#'+guest:''})
+ send(200,{role,movie,chat,play,theme,other,invite:role==='host'&&base?base+'/#'+guest:''})
  }catch{if(!res.headersSent&&!res.destroyed)send(400)}
 })
 let tunnel

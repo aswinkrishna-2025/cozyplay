@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id), video=document.querySelector('video'),dialog=document.querySelector('dialog')
 const icons={
+ palette:'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3.5S13 14 15 14h3c6 0 3-11-6-11ZM7 12h.2M9 8h.2M13 7h.2M17 10h.2',
  heart:'M12 21 3 12C-3 4 7 0 12 7 17 0 27 4 21 12Z',
  letter:'M2 5H22V19H2ZM2 5L12 13 22 5',
  plus:'M12 5V19M5 12H19',
@@ -21,12 +22,51 @@ let token=location.hash.slice(1),client=localStorage.client||=Array.from(crypto.
 let room,rev=-1,pending=0,drag=false,uploading=false,lastId=0,first=true,fatal=false,timer,hide,failed=false
 function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3000)}
 function modal(title,text,buttons=[],url=''){
+ dialog.classList.remove('themePicker')
  document.querySelector('h3').textContent=title;$('detail').textContent=text
  $('url').hidden=!url;$('url').value=url;$('actions').replaceChildren()
  buttons.forEach(([name,cb],i)=>{let b=document.createElement('button');b.textContent=name;if(!i)b.className='primary';b.onclick=cb;$('actions').append(b)})
  dialog.showModal()
 }
 $('close').onclick=()=>dialog.close()
+const themeNames=['Rose Sunset','Moonlit Kiss','Aurora Lake','Honey Glow','First Snow','Cherry Bloom']
+let currentTheme=0,savingTheme=false
+function applyTheme(id){
+ if(!Number.isInteger(id)||!themeNames[id])return
+ if(currentTheme!==id){
+  currentTheme=id
+  document.body.dataset.theme=id
+  $('scene').getContext('2d').drawImage(roomScenes[id],0,0)
+ }
+ $('themes').title='Room theme · '+themeNames[id]
+ if(dialog.open&&dialog.classList.contains('themePicker')){
+  for(const card of $('actions').children)card.setAttribute('aria-pressed',String(+card.dataset.id===id))
+ }
+}
+function pickTheme(){
+ modal('Our theme','Pick a look for both of you. Either of you can switch anytime.')
+ dialog.classList.add('themePicker')
+ themeNames.forEach((name,id)=>{
+  const card=document.createElement('button')
+  const label=document.createElement('span')
+  card.dataset.id=id;label.textContent=name
+  card.append(roomScenes[id],label)
+  card.onclick=async()=>{
+   if(savingTheme)return
+   if(id===currentTheme){dialog.close();return}
+   savingTheme=true
+   try{
+    const state=await api('theme',{theme:id})
+    if(state.theme!==id)throw Error()
+    applyTheme(id);dialog.close()
+   }catch{$('detail').textContent='Could not change the theme. Check your connection and try again.'}
+   finally{savingTheme=false}
+  }
+  $('actions').append(card)
+ })
+ applyTheme(currentTheme)
+}
+$('themes').onclick=$('cinemaThemes').onclick=pickTheme
 $('about').onclick=()=>modal('Watching together','Choose a video. Its original sound is shared with your partner. Smooth adapts to the connection. Tap the signal bars to check playback or change guest quality. Keep the host tab open and your PC awake.\n\nInvite your partner using the room link. Only the host controls playback. Volume and mute are personal. Tap a floating message to reply, or use the chat icon in the player.\n\nThe host can end the room from the ••• menu to clear chat, stop sharing and change the link.')
 $('invite').onclick=()=>{
  const url=window.direct?direct.invite():room.invite
@@ -374,6 +414,7 @@ async function poll(){
  if(next.role==='guest'||!window.direct)ping=ping===null?elapsed:ping*.7+elapsed*.3
  const changed=next.movie?.id!==room?.movie?.id
  room=next
+ if(!savingTheme&&next.theme!==currentTheme)applyTheme(next.theme)
  const host=room.role==='host',m=room.movie,p=room.play
  $('invite').hidden=$('more').hidden=!host
  $('choose').hidden=!host

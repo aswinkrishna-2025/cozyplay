@@ -173,3 +173,54 @@ body.cinema #seek{height:24px;background-size:100% 4px;background-position:cente
 #floating button{max-width:100%;min-width:0}
 @media(max-width:620px){#netPanel{max-height:calc(51.75vw - 54px);padding:9px}#network{top:6px;right:6px}#signal{font-size:11px;padding:5px 8px}}
 body.cinema #netPanel{max-height:calc(100dvh - 76px)}
+/* Room colors and shared picker */
+body{--base:#100f17;--panel:#1a1824;--glow:#a960ad;--accent2:#d4bdfb}
+body[data-theme="1"]{--base:#0e0d20;--panel:#1e1d39;--glow:#7f75fa;--pink:#c8afff;--accent2:#a4cafa}
+body[data-theme="2"]{--base:#071619;--panel:#10282c;--glow:#26c4aa;--pink:#80e8c5;--accent2:#8bd6ef}
+body[data-theme="3"]{--base:#1a1012;--panel:#302024;--glow:#ee8c39;--pink:#ffc178;--accent2:#ffa89a}
+body[data-theme="4"]{--base:#0a1421;--panel:#192b3e;--glow:#62b0e5;--pink:#a3daff;--accent2:#c4caff}
+body[data-theme="5"]{--base:#1b0d18;--panel:#32192a;--glow:#fa478d;--pink:#ffa5bf;--accent2:#ffcab2}
+body[data-theme]:not([data-theme="0"]){
+ --line:color-mix(in srgb,var(--pink) 15%,var(--panel));
+ --muted:color-mix(in srgb,var(--accent2) 62%,#92929a)
+}
+body[data-theme]:not(.cinema):not([data-theme="0"]){background:radial-gradient(ellipse at 36% 30%,color-mix(in srgb,var(--glow) 12%,transparent),transparent 64%),var(--base)}
+body[data-theme]:not([data-theme="0"]) :is(header,aside,dialog,#tray,#reply,#netPanel,#toast){background:var(--panel);border-color:var(--line)}
+body[data-theme]:not([data-theme="0"]) :is(.badge,#count,.trayhead,#expand){color:var(--accent2)}
+body[data-theme]:not([data-theme="0"]) :is(.badge,form,#modes,#url,#partner.away){background:var(--base);border-color:var(--line)}
+body[data-theme]:not([data-theme="0"]) #partner{outline-color:var(--base)}
+body[data-theme]:not([data-theme="0"]) .bubble{background:var(--line)}
+body[data-theme]:not([data-theme="0"]) .mine{background:color-mix(in srgb,var(--glow) 32%,var(--panel))}
+body[data-theme]:not([data-theme="0"]) .together button{background:color-mix(in srgb,var(--pink) 9%,var(--panel));border-color:var(--line);color:var(--pink)}
+body[data-theme]:not([data-theme="0"]) .together button:first-child{color:var(--accent2)}
+body[data-theme]:not([data-theme="0"]) :is(.primary,form button):hover{background:color-mix(in srgb,var(--pink) 78%,white)}
+#themes{border:1px solid var(--line);background:var(--panel);color:var(--pink);font-size:14px;font-weight:600;gap:7px;padding:8px 13px;border-radius:20px}
+#themes:hover{border-color:var(--pink)}
+#themes svg{width:18px;height:18px}
+#cinemaThemes{display:none}
+body.cinema #cinemaThemes{display:flex;color:var(--pink)}
+dialog.themePicker{width:min(92%,680px);max-height:90dvh;overflow:auto}
+.themePicker #detail{margin:6px 0 18px;font-size:14px}
+.themePicker #actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.themePicker #actions button{position:relative;display:block;border:2px solid transparent;background:var(--base);border-radius:13px;padding:0;overflow:hidden;text-align:left}
+.themePicker #actions button:hover{border-color:var(--muted)}
+.themePicker #actions button[aria-pressed=true]{border-color:var(--pink);color:var(--pink)}
+.themePicker #actions button[aria-pressed=true]:after{content:'✓';display:grid;place-items:center;position:absolute;right:7px;top:7px;background:var(--pink);color:#170f1f;border-radius:50%;width:22px;height:22px;font-weight:800}
+.themePicker canvas{width:100%;display:block}
+.themePicker span{display:block;padding:10px 9px;font-size:14px;font-weight:600}
+@media(max-width:600px){
+ #themes{font-size:12px;padding:8px;gap:4px}
+ .themePicker #actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ dialog.themePicker{padding:16px}
+ .themePicker span{font-size:13px;padding:8px 6px}
+ header .wrap{gap:6px}
+ header .sep{display:none}
+ .person{font-size:0;gap:0}
+}
+@media(max-height:470px){
+ dialog.themePicker{padding:14px 20px;width:min(94%,560px)}
+ .themePicker #actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .themePicker #detail{font-size:13px;margin:4px 0 8px}
+ .themePicker span{padding:5px 7px;font-size:12px}
+ .themePicker canvas{height:min(22dvh,92px);object-fit:cover}
+}
