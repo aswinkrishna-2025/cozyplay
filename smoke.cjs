@@ -30,6 +30,13 @@ if(server)server.stderr.pipe(process.stderr)
  console.log('touch notes, hugs, reactions and phone widths passed')
  const webm=process.env.FORMAT==='webm'
  assert.match(await a.getAttribute('#file','accept'),/video\/\*/)
+ if(site)await a.evaluate(()=>{
+  const read=Blob.prototype.arrayBuffer
+  Blob.prototype.arrayBuffer=async function(){
+   if(this.size>=131072)await new Promise(r=>setTimeout(r,180))
+   return read.call(this)
+  }
+ })
  const signature=await a.evaluate(async webm=>{
  const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180
  const ctx=canvas.getContext('2d'),stream=canvas.captureStream(20)
@@ -39,14 +46,22 @@ if(server)server.stderr.pipe(process.stderr)
  rec.ondataavailable=e=>parts.push(e.data)
  const done=new Promise(r=>rec.onstop=r)
  rec.start()
- for(let i=0;i<80;i++){ctx.fillStyle='rgb('+i+',55,50)';ctx.fillRect(0,0,320,180);await new Promise(r=>setTimeout(r,50))}
+ const frame=ctx.createImageData(320,180)
+ for(let i=0;i<200;i++){
+  for(let j=0;j<frame.data.length;j+=4){
+   frame.data[j]=Math.random()*255;frame.data[j+1]=i;frame.data[j+2]=90;frame.data[j+3]=255
+  }
+  ctx.putImageData(frame,0,0);await new Promise(r=>setTimeout(r,50))
+ }
  rec.stop();await done;await ac.close()
  const dt=new DataTransfer();dt.items.add(new File(parts,webm?'test.WEBM':'test.mp4',{type:webm?'':'video/mp4'}));file.files=dt.files;file.dispatchEvent(new Event('change'))
- return Array.from(new Uint8Array(await new Blob(parts).slice(4,8).arrayBuffer()))
+ const blob=new Blob(parts)
+ if(blob.size<524288)throw Error('Need a multi-block fixture')
+ return Array.from(new Uint8Array(await blob.slice(131064,131080).arrayBuffer()))
  },webm)
  await b.waitForFunction(()=>document.querySelector('video').readyState>=2)
  const film=await b.locator('video').evaluate(v=>v.src)
- const result=await b.evaluate(async url=>{const r=await fetch(url,{headers:{Range:'bytes=4-7'}});return [r.status,r.headers.get('content-type'),Array.from(new Uint8Array(await r.arrayBuffer()))]},film)
+ const result=await b.evaluate(async url=>{const r=await fetch(url,{headers:{Range:'bytes=131064-131079'}});return [r.status,r.headers.get('content-type'),Array.from(new Uint8Array(await r.arrayBuffer()))]},film)
  assert.deepEqual(result,[206,webm?'video/webm':'video/mp4',signature])
  console.log(result[1],'ranges passed')
  if(!site){
@@ -65,15 +80,50 @@ if(server)server.stderr.pipe(process.stderr)
  await b.waitForFunction(()=>document.querySelector('video').currentTime>.5)
  await b.waitForFunction(()=>{const v=new Uint8Array(meter.frequencyBinCount);meter.getByteFrequencyData(v);return Math.max(...v)>50},{},{timeout:3500})
  console.log('guest decoded audio',await b.evaluate(()=>document.querySelector('video').duration))
- await b.locator('video').evaluate(v=>Object.defineProperty(v,'readyState',{configurable:true,value:2})&&true)
- await a.waitForFunction(()=>document.querySelector('video').paused&&document.querySelector('#sync').textContent.includes('Waiting for both'))
+ await a.evaluate(()=>{window.pauses=0;document.querySelector('video').addEventListener('pause',()=>window.pauses++)})
+ const initial=await a.locator('video').evaluate(v=>v.currentTime)
+ await b.locator('video').evaluate(v=>{
+  Object.defineProperty(v,'readyState',{configurable:true,value:2})
+  v.pause();document.getElementById('resume').hidden=false
+ })
+ await b.waitForSelector('text=Buffering on this device…')
+ await a.waitForTimeout(950)
+ assert.equal(await a.evaluate(()=>window.pauses),0)
+ assert.ok(await a.locator('video').evaluate(v=>v.currentTime)>initial+.6)
  await b.locator('video').evaluate(v=>delete v.readyState)
- await a.waitForFunction(()=>!document.querySelector('video').paused)
+ await b.tap('#resume')
  await b.waitForFunction(()=>!document.querySelector('video').paused)
- console.log('buffer hold and resume passed')
- await b.click('#play');await a.waitForFunction(()=>document.querySelector('video').paused)
- await a.locator('#seek').evaluate(e=>{e.value=700;e.dispatchEvent(new Event('change'))})
- await b.waitForFunction(()=>document.querySelector('video').currentTime>2.5)
+ console.log('guest buffering and tap prompt did not pause host')
+ assert.ok(await b.isHidden('#play'))
+ assert.ok(await b.isDisabled('#seek'))
+ await b.setViewportSize({width:844,height:390})
+ await b.waitForSelector('body.cinema')
+ const bounds=await b.locator('#screen').boundingBox()
+ assert.equal(bounds.width,844);assert.equal(bounds.height,390)
+ await b.tap('video',{position:{x:350,y:120}})
+ await b.tap('#mute')
+ assert.ok(await b.locator('video').evaluate(v=>v.muted))
+ assert.equal(await a.locator('video').evaluate(v=>v.muted),false)
+ const denied=await b.evaluate(async()=>{
+  try{return (await api('control',{id:room.movie.id,running:false,at:0})).play.running}
+  catch(e){return ['403','400'].includes(e.message)}
+ })
+ assert.ok(denied)
+ await a.fill('#message','How are you?');await a.press('#message','Enter')
+ await b.tap('#floating button')
+ await b.fill('#quickText','Love this scene')
+ await b.press('#quickText','Enter')
+ await a.waitForSelector('#history .bubble:has-text("Love this scene")')
+ await a.fill('#message','Still playing');await a.press('#message','Enter')
+ await b.waitForSelector('#floating button')
+ await b.waitForSelector('#floating button',{state:'detached',timeout:2800})
+ assert.equal(await a.evaluate(()=>window.pauses),0)
+ assert.equal(await b.locator('video').evaluate(v=>v.paused),false)
+ console.log('guest controls blocked, independent sound, landscape, two-second messages and live reply passed')
+ await a.locator('video').hover()
+ await a.click('#play');await b.waitForFunction(()=>document.querySelector('video').paused)
+ await a.locator('#seek').evaluate(e=>{e.value=200;e.dispatchEvent(new Event('change'))})
+ await b.waitForFunction(()=>{const v=document.querySelector('video');return Math.abs(v.currentTime-v.duration*.2)<.3})
  console.log('play pause seek passed')
  await a.click('#more');await a.click('text=End room');await a.click('button:has-text("End room")')
  await b.waitForSelector('dialog[open]');if(!site)assert.equal((await fetch(film)).status,403);console.log('end passed')

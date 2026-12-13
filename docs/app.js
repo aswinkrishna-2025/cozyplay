@@ -27,7 +27,7 @@ function modal(title,text,buttons=[],url=''){
  dialog.showModal()
 }
 $('close').onclick=()=>dialog.close()
-$('about').onclick=()=>modal('Watching together','Choose a video. Its original sound is shared with your partner. Both browsers must support the audio and video codecs. Keep the host tab open and your PC awake.\n\nInvite your partner using the room link. Either viewer can play, pause or seek. Volume stays personal.\n\nThe host can end the room from the ••• menu to clear chat, stop sharing and change the link.')
+$('about').onclick=()=>modal('Watching together','Choose a video. Its original sound is shared with your partner. Both browsers must support the audio and video codecs. Keep the host tab open and your PC awake.\n\nInvite your partner using the room link. Only the host controls playback. Volume and mute are personal. Tap a floating message to reply, or use the chat icon in the player.\n\nThe host can end the room from the ••• menu to clear chat, stop sharing and change the link.')
 $('invite').onclick=()=>{
  const url=window.direct?direct.invite():room.invite
  if(window.direct&&!url)return modal('Connecting to the room service','Give it a few seconds and try again. If the connection fails, check your network and reload the page.')
@@ -75,23 +75,111 @@ function timeline(){
 video.ontimeupdate=timeline
 $('seek').oninput=()=>{drag=true;timeline()}
 $('seek').onchange=()=>{drag=false;control(video.duration*$('seek').value/1000,room.play.running)}
-function start(){video.play().then(()=>$('resume').hidden=true).catch(e=>{if(e.name==='NotAllowedError')$('resume').hidden=false})}
-$('resume').onclick=()=>{video.muted=false;start()}
+let starting=false,command=0,lastJump=0
+function start(){
+ if(starting)return
+ starting=true
+ video.play().then(()=>$('resume').hidden=true).catch(e=>{
+  if(e.name==='NotAllowedError')$('resume').hidden=false
+ }).finally(()=>starting=false)
+}
+function bufferedAt(t){
+ for(let i=0;i<video.buffered.length;i++){
+  if(video.buffered.start(i)<=t&&video.buffered.end(i)>=t)return true
+ }
+ return false
+}
+$('resume').onclick=()=>{if(room?.play.running)start()}
 async function control(at,running){
- if(!room?.movie||!Number.isFinite(at)||!video.readyState)return
- pending++
+ if(room?.role!=='host'||!room.movie||!Number.isFinite(at)||!video.readyState)return
+ command++;pending++
  if(Math.abs(video.currentTime-at)>.1)video.currentTime=at
  if(running)start();else video.pause()
  try{await api('control',{id:room.movie.id,at,running})}catch{toast('Playback update failed')}finally{pending--}
 }
 $('play').onclick=()=>control(video.ended?0:video.currentTime,video.paused)
-video.onclick=()=>{if(!$('screen').classList.contains('quiet'))$('play').click()}
+video.onclick=()=>{
+ if(!$('reply').hidden){closeReply();return}
+ if(!touch.matches&&room?.role==='host'&&!$('screen').classList.contains('quiet'))$('play').click()
+ else wake()
+}
 video.onended=()=>{if(room?.play.running)control(video.duration,false)}
 video.onerror=()=>{failed=true;$('sync').textContent='This browser could not play the stream. Check the connection or try MP4 (H.264 + AAC) or WebM (VP9 + Opus).'}
 video.onvolumechange=()=>{$('mute').innerHTML=icon(video.muted||!video.volume?'muted':'volume');$('volume').value=video.muted?0:video.volume;fill($('volume'))}
 $('volume').oninput=()=>{video.muted=false;video.volume=Number($('volume').value)}
 $('mute').onclick=()=>{video.muted=!video.muted}
-$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('screen').requestFullscreen?.()||video.webkitEnterFullscreen?.()
+const touch=matchMedia('(pointer:coarse)')
+const landscape=matchMedia('(orientation:landscape)')
+let cinemaStarted=false,optOut=false,expanded=false
+function fitScreen(){
+ const auto=touch.matches&&landscape.matches&&cinemaStarted&&!optOut
+ const wide=!!document.fullscreenElement||expanded||auto
+ document.body.classList.toggle('cinema',wide)
+ const nativeOption=auto&&!expanded&&!document.fullscreenElement&&document.fullscreenEnabled
+ $('exitWide').hidden=!nativeOption
+ $('full').ariaLabel=$('full').title=wide&&!nativeOption?'Exit fullscreen':'Fullscreen'
+}
+landscape.addEventListener('change',()=>{optOut=false;fitScreen()})
+document.addEventListener('fullscreenchange',()=>{
+ if(!document.fullscreenElement){expanded=false;optOut=true}
+ fitScreen()
+})
+function leaveScreen(){
+ expanded=false;optOut=true
+ if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+ fitScreen()
+}
+$('exitWide').onclick=leaveScreen
+$('full').onclick=async()=>{
+ if(document.body.classList.contains('cinema')&&$('exitWide').hidden){leaveScreen();return}
+ expanded=true;fitScreen()
+ try{await $('screen').requestFullscreen?.({navigationUI:'hide'})}catch{/* Keep inline viewport mode on iPhone. */}
+}
+function replyPosition(){
+ const viewport=window.visualViewport
+ if(!viewport||$('reply').hidden)return
+ const bounds=$('screen').getBoundingClientRect()
+ const inset=Math.max(0,bounds.bottom-viewport.height-viewport.offsetTop)
+ $('reply').style.bottom=Math.min(inset+10,Math.max(0,bounds.height-60))+'px'
+}
+window.visualViewport?.addEventListener('resize',replyPosition)
+window.visualViewport?.addEventListener('scroll',replyPosition)
+function openReply(text=''){
+ $('reply').hidden=false
+ $('quickText').placeholder=text?'Reply to “'+text.slice(0,38)+'”':'Message your partner…'
+ $('quickText').focus({preventScroll:true})
+ replyPosition()
+}
+function closeReply(){
+ $('reply').hidden=true
+ $('quickText').blur()
+ wake()
+}
+$('compose').onclick=()=>openReply()
+$('cancelReply').onclick=closeReply
+$('reply').onsubmit=async e=>{
+ e.preventDefault()
+ const text=$('quickText').value.trim()
+ if(!text)return
+ $('quickText').value=''
+ closeReply()
+ try{await api('chat',{text})}catch{$('quickText').value=text;floatMessage('Could not send. Tap to retry.')}
+}
+function floatMessage(text){
+ const item=document.createElement('button')
+ item.textContent=text
+ item.title='Tap to reply'
+ item.onclick=()=>{item.remove();openReply(text)}
+ const stack=$('floating')
+ stack.append(item)
+ if(stack.children.length>3)stack.firstElementChild.remove()
+ setTimeout(()=>item.remove(),2000)
+}
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||dialog.open)return
+ if(!$('reply').hidden)closeReply()
+ else if(document.body.classList.contains('cinema'))leaveScreen()
+})
 function wake(){clearTimeout(hide);$('screen').classList.remove('quiet');hide=setTimeout(()=>{if(!video.paused&&!drag)$('screen').classList.add('quiet')},2800)}
 $('screen').onpointermove=$('screen').onpointerup=wake
 video.onplay=video.onpause=()=>{wake();$('play').innerHTML=icon(video.paused?'play':'pause');$('play').ariaLabel=video.paused?'Play':'Pause'}
@@ -101,6 +189,7 @@ function chat(messages){
  if(msg.id<=lastId)continue
  lastId=msg.id
  $('empty').hidden=true
+ if(!first&&msg.role!==room.role&&!msg.reaction&&room.movie)floatMessage(msg.text)
  const el=document.createElement('div');el.className='bubble'+(msg.role===room.role?' mine':'');el.textContent=msg.text
  const h=$('history');h.append(el);if(h.children.length>81)h.children[1].remove();h.scrollTop=h.scrollHeight
  if(msg.reaction&&!first&&msg.text===hugText){
@@ -113,7 +202,7 @@ function chat(messages){
  }
  first=false
 }
-document.querySelector('form').onsubmit=async e=>{
+$('chatForm').onsubmit=async e=>{
  e.preventDefault();const text=$('message').value.trim();if(!text)return
  $('message').value=''
  try{await api('chat',{text})}catch{$('message').value=text;toast('Message not sent')}
@@ -179,10 +268,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&picker){picker.focu
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tray,#expand,#notes'))closeTray()})
 for(const text of reactions.slice(0,6))$('expand').before(option(text,true))
 async function poll(){
- const then=performance.now()
+ const then=performance.now(),before=command
  try{
- const next=await api('state',{id:room?.movie?.id,rev:room?.play.rev,time:video.currentTime,lastId,
-  waiting:!$('resume').hidden||video.seeking||(!video.ended&&video.readyState<3)})
+ const next=await api('state',{lastId})
  const changed=next.movie?.id!==room?.movie?.id
  room=next
  const host=room.role==='host',m=room.movie,p=room.play
@@ -192,8 +280,13 @@ async function poll(){
  $('count').innerHTML=icon('users')+(room.other?'2/2':'1/2')
  partnerIcon(room.other)
  $('presence').textContent=room.other?'Watching together':'Waiting for partner'
- if(!uploading&&(!failed||changed))$('sync').textContent=p.held?'Waiting for both players to be ready…':m?m.name:(room.other?'Your date is here 💕':'Playback syncs automatically')
- $('play').disabled=$('seek').disabled=!m
+ if(!uploading&&(!failed||changed))$('sync').textContent=m&&p.running&&video.readyState<3?'Buffering on this device…':m?m.name:(room.other?'Your date is here 💕':'Playback syncs automatically')
+ $('play').hidden=!host
+ $('play').disabled=$('seek').disabled=!m||!host
+ $('seek').title=host?'Seek':'Only the host can seek'
+ if(changed){cinemaStarted=false;optOut=false}
+ if(m&&p.running)cinemaStarted=true
+ fitScreen()
  if(changed){
  failed=false;rev=-1;drag=false;video.hidden=!m;$('resume').hidden=true
  $('intro').hidden=$('scene').hidden=!!m
@@ -201,13 +294,22 @@ async function poll(){
  else{video.removeAttribute('src');video.load()}
  }
  chat(room.chat)
- if(m&&video.readyState>=1&&!pending&&!drag&&!failed){
- const target=Math.min(video.duration,p.at+(p.running&&!p.held?(performance.now()-then)/2000:0))
+ if(m&&before===command&&video.readyState>=1&&!pending&&!drag&&!failed){
+ const now=performance.now()
+ const target=Math.min(video.duration,p.at+(p.running?Math.min(.4,(now-then)/2000):0))
  const drift=target-video.currentTime
- if(!video.seeking&&(Math.abs(drift)>(rev!==p.rev||p.held ? .15 : 1.5))&&(rev!==p.rev||video.readyState>=3))video.currentTime=target
- video.playbackRate=p.running&&!p.held&&Math.abs(drift)>.25?1+Math.sign(drift)*.04:1
- if(!p.running){video.pause();$('resume').hidden=true}
- else if(p.held){video.pause()}
+ const fresh=rev!==p.rev
+ // Never discard the current buffer just to chase a moving clock.
+ const catchUp=p.running&&video.readyState>=3&&!video.seeking&&Math.abs(drift)>1.5&&
+  now-lastJump>6000&&bufferedAt(target+0.5)
+ if((fresh&&Math.abs(drift)>.18)||catchUp){
+  video.currentTime=target
+  lastJump=now
+ }
+ const rate=p.running&&!video.seeking&&Math.abs(drift)>.3&&
+  (drift<0||bufferedAt(video.currentTime+2))?1+Math.sign(drift)*.04:1
+ if(video.playbackRate!==rate)video.playbackRate=rate
+ if(!p.running){if(!video.paused)video.pause();$('resume').hidden=true}
  else if(video.paused&&!video.ended&&$('resume').hidden)start()
  rev=p.rev
  }

@@ -1,8 +1,8 @@
 # Cozyplay
 
-[Open Cozyplay](https://aswinkrishna-2025.github.io/cozyplay/) in Chrome or Edge. Click **Choose video** to select any video file, click **Invite partner**, and send the copied link privately. Your partner should open the full invite in a regular browser and tap to start if prompted. Either person can play, pause, or seek.
+[Open Cozyplay](https://aswinkrishna-2025.github.io/cozyplay/) in Chrome or Edge. Click **Choose video** to select any video file, click **Invite partner**, and send the copied link privately. Your partner should open the full invite in a regular browser and tap to start if prompted. Only the host can play, pause, or seek. Each person can adjust their own sound. Rotate a phone during playback for a full-window view. Tap an incoming message within two seconds to reply, or use the chat button in the player at any time.
 
-Both browsers must support the video and audio codecs. MP4 with H.264 and AAC or WebM with VP9 and Opus are good choices. If prompted, tap to start with sound. Playback waits for both players during buffering.
+Both browsers must support the video and audio codecs. MP4 with H.264 and AAC or WebM with VP9 and Opus are good choices. If prompted, tap to start with sound. Buffering and autoplay prompts stay local. Playback catches up when the missing section has loaded. To wait for your partner, pause manually.
 
 Keep the host tab open and the PC awake. Reloading the host page creates a new room. Use **••• → End room** to stop sharing. Share only movies you have permission to share. Anyone with the invitation can join an available seat and save the original video bytes.
 

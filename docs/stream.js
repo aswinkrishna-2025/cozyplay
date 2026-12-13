@@ -37,8 +37,8 @@ async function media(event,movie,size,subtype){
  const body=new ReadableStream({
   async pull(controller){
    // Keep a bounded read-ahead window even for multi-gigabyte videos.
-   while(!cancelled&&start<=end&&queue.length<3){
-    const length=Math.min(524288,end-start+1)
+   while(!cancelled&&start<=end&&queue.length<5){
+    const length=Math.min(131072-(start%131072),end-start+1)
     queue.push(read(start,length));start+=length
    }
    const bytes=await queue.shift()

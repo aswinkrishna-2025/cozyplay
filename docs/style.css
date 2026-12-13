@@ -135,3 +135,22 @@ button{touch-action:manipulation}
  #intro{z-index:1;pointer-events:none}
  #choose{pointer-events:auto}
 }
+#seek:disabled{cursor:default;opacity:.8}
+#seek:disabled::-webkit-slider-thumb{visibility:hidden}
+#floating{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));max-width:75%;display:grid;gap:6px;pointer-events:none;z-index:4;justify-items:start}
+#floating button{pointer-events:auto;max-width:min(440px,72vw);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-align:left;line-height:1.4;padding:10px 15px;border:1px solid #ffb0ce66;border-radius:16px 16px 16px 4px;background:#24172ae8;color:white;box-shadow:0 4px 14px #0004;cursor:pointer}
+#floating button:before{content:'♥ ';color:var(--pink)}
+#reply{position:absolute;left:50%;transform:translateX(-50%);width:min(94%,480px);bottom:10px;z-index:6;margin:0;background:#191420f5;box-shadow:0 5px 18px #0005}
+#quickText{flex:1;min-width:0;font-size:16px;padding:0 8px;outline:none;border:0;background:transparent}
+#cancelReply{background:none;color:#f4d4e3}
+#screen:has(#reply:not([hidden])) #controls{visibility:hidden}
+#resume{z-index:3}
+body.cinema{overflow:hidden;background:black}
+body.cinema #screen,#screen:fullscreen{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;aspect-ratio:auto;border:none;border-radius:0;z-index:20;background:black}
+body.cinema #controls,#screen:fullscreen #controls{padding:30px max(18px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+body.cinema .row button{width:44px;height:44px}
+body.cinema video{object-fit:contain}
+body.cinema #seek{height:24px;background-size:100% 4px;background-position:center;background-repeat:no-repeat;margin-bottom:0}
+@media(max-width:420px){body:not(.cinema) .row{gap:1px}body:not(.cinema) .row button{min-width:30px;padding:4px}#time{margin-left:1px;font-size:11px}}
+@media(max-width:370px){body.cinema .row button{width:33px;min-width:30px}}
+@media(pointer:coarse){#volume{display:none}}

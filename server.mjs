@@ -78,7 +78,7 @@ const server=http.createServer(async(req,res)=>{
  for await(const chunk of req){raw+=chunk;if(raw.length>4096)return send(413)}
  const d=JSON.parse(raw||'{}')
  if(role==='guest'&&(guest!==token||client!==seat))return send(403)
- if(path==='/control'&&movie&&d.id===movie.id&&Number.isFinite(d.at)&&d.at>=0){
+ if(path==='/control'&&role==='host'&&movie&&d.id===movie.id&&Number.isFinite(d.at)&&d.at>=0){
  clock.set(d.at,!!d.running)
  }else if(path==='/chat'&&typeof d.text==='string'&&d.text.trim()){
  chat.push({id:++seq,role,text:d.text.trim().slice(0,400),reaction:!!d.reaction});chat=chat.slice(-80)
@@ -86,7 +86,7 @@ const server=http.createServer(async(req,res)=>{
  erase(movie?.id);movie=null;stop();chat=[];guest=key();last.guest=0;seat=''
  }else if(path!=='/state')return send(400)
  const other=Date.now()-last[role==='host'?'guest':'host']<12000
- const play=clock.state(role,path==='/state'&&movie?.id===d.id?d:null,other)
+ const play=clock.state()
  send(200,{role,movie,chat,play,other,invite:role==='host'&&base?base+'/#'+guest:''})
  }catch{if(!res.headersSent&&!res.destroyed)send(400)}
 })

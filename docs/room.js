@@ -18,7 +18,7 @@ window.direct=(()=>{
   clock.set(0,false)
  }
  function act(path,data,role){
-  if(path==='control'&&movie&&movie.id===data.id&&Number.isFinite(data.at)&&data.at>=0){
+  if(path==='control'&&role==='host'&&movie&&movie.id===data.id&&Number.isFinite(data.at)&&data.at>=0){
    clock.set(data.at,!!data.running)
   }else if(path==='chat'&&typeof data.text==='string'){
    chat.push({id:++seq,role,text:data.text.slice(0,400),reaction:!!data.reaction})
@@ -27,7 +27,7 @@ window.direct=(()=>{
    if(partner?.open)send(partner,{error:'403'})
    peer.destroy()
   }
-  const play=clock.state(role,path==='state'&&movie?.id===data.id?data:null,!!partner?.open)
+  const play=clock.state()
   return {role,movie,play,chat:chat.filter(m=>m.id>(data?.lastId||0)),other:!!partner?.open,invite:role==='host'?invite():''}
  }
  // Split each file slice into small reliable WebRTC messages.
@@ -42,6 +42,21 @@ window.direct=(()=>{
      !Number.isSafeInteger(length)||length<1||length>524288||offset+length>file.size)return
   const bytes=new Uint8Array(await file.slice(offset,offset+length).arrayBuffer())
   for(let i=0;i<length&&c.open&&partner===c;i+=32768){
+   // Leave room for control messages instead of flooding the ordered channel.
+   const channel=c.dataChannel
+   if(channel.bufferedAmount>131072){
+    await new Promise(resolve=>{
+     const done=()=>{
+      channel.removeEventListener('bufferedamountlow',done)
+      channel.removeEventListener('close',done)
+      resolve()
+     }
+     channel.bufferedAmountLowThreshold=65536
+     channel.addEventListener('bufferedamountlow',done)
+     channel.addEventListener('close',done)
+    })
+   }
+   if(!c.open||partner!==c||data.movie!==movie?.id)return
    const part=bytes.subarray(i,i+32768)
    const packet=new Uint8Array(part.length+4)
    new DataView(packet.buffer).setUint32(0,id)
@@ -96,13 +111,31 @@ window.direct=(()=>{
   clearTimeout(req.timeout);pending.delete(msg.id);req.resolve(binary?req.bytes.buffer:msg.value)
  }
  let connected=false
+ // Cache aligned blocks so browser range probes and short seeks can reuse data.
+ const blocks=new Map(),blockSize=131072
+ async function readRange({movie:film,offset,length}){
+  const output=new Uint8Array(length)
+  for(let pos=offset;pos<offset+length;){
+   const start=Math.floor(pos/blockSize)*blockSize,key=film+':'+start
+   if(film!==movie?.id||pos>=movie.size)throw Error('Movie changed')
+   const task=blocks.get(key)||request('read',{movie:film,offset:start,length:Math.min(movie.size-start,blockSize)})
+   blocks.delete(key);blocks.set(key,task)
+   if(blocks.size>128)blocks.delete(blocks.keys().next().value)
+   let buf
+   try{buf=await task}catch(e){blocks.delete(key);throw e}
+   const count=Math.min(offset+length-pos,buf.byteLength-(pos-start))
+   output.set(new Uint8Array(buf,pos-start,count),pos-offset)
+   pos+=count
+  }
+  return output.buffer
+ }
  async function join(){
   if(!navigator.serviceWorker)throw Error('direct')
   navigator.serviceWorker.addEventListener('message',async e=>{
    if(e.data.movie!==movie?.id)return
    const port=e.ports[0]
    try{
-    const bytes=await request('read',e.data)
+    const bytes=await readRange(e.data)
     port.postMessage(bytes,[bytes])
    }catch{port.postMessage(null)}
   })
@@ -126,6 +159,7 @@ window.direct=(()=>{
   while(!connected&&!closed)await new Promise(r=>setTimeout(r,100))
   if(closed)throw Error(closed)
   const state=await request(path,data)
+  if(movie?.id!==state.movie?.id)blocks.clear()
   movie=state.movie
   return state
  }
