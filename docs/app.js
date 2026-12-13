@@ -1,5 +1,8 @@
 const $=id=>document.getElementById(id), video=document.querySelector('video'),dialog=document.querySelector('dialog')
 const icons={
+ heart:'M12 21 3 12C-3 4 7 0 12 7 17 0 27 4 21 12Z',
+ letter:'M2 5H22V19H2ZM2 5L12 13 22 5',
+ plus:'M12 5V19M5 12H19',
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
  link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
  lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2',
@@ -100,7 +103,10 @@ function chat(messages){
  $('empty').hidden=true
  const el=document.createElement('div');el.className='bubble'+(msg.role===room.role?' mine':'');el.textContent=msg.text
  const h=$('history');h.append(el);if(h.children.length>81)h.children[1].remove();h.scrollTop=h.scrollHeight
- if(msg.reaction&&!first){
+ if(msg.reaction&&!first&&msg.text===hugText){
+  el.classList.add('hugBubble')
+  hugBurst(msg.role===room.role)
+ }else if(msg.reaction&&!first&&!reduced.matches){
  const f=document.createElement('span');f.textContent=msg.text;f.style.cssText='position:absolute;font-size:36px;bottom:13%;left:'+(15+Math.random()*70)+'%'
  $('fx').append(f);f.animate([{transform:'translateY(0)'},{transform:'translateY(-180px)',opacity:0}],2200).onfinish=()=>f.remove()
  }
@@ -112,9 +118,66 @@ document.querySelector('form').onsubmit=async e=>{
  $('message').value=''
  try{await api('chat',{text})}catch{$('message').value=text;toast('Message not sent')}
 }
-for(const text of ['❤️','😂','😍','😮','😢','🍿']){
- const b=document.createElement('button');b.textContent=text;b.onclick=()=>api('chat',{text,reaction:true}).catch(()=>toast('Reaction not sent'));$('react').append(b)
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const hugText='Sending you a big hug 🫂'
+function hugBurst(mine){
+ const burst=document.createElement('div')
+ burst.className='burst'
+ const label=document.createElement('strong')
+ label.textContent=mine?'Hug sent 💗':'A hug for you 🫂'
+ burst.append(label)
+ $('fx').querySelector('.burst')?.remove()
+ $('fx').append(burst)
+ if(!reduced.matches){
+  for(let i=0;i<13;i++){
+   const h=document.createElement('i')
+   h.style.left=(7+i*7)+'%'
+   h.style.color=['#ff85ae','#ffc8e0','#d6afff'][i%3]
+   burst.append(h)
+   h.animate([{transform:'translateY(0) scale(.4)',opacity:0},{opacity:1,offset:.2},{transform:'translate('+((i%3-1)*24)+'px,-'+(68+Math.random()*100)+'px) scale(1.15)',opacity:0}],{delay:i%4*125,duration:1650,fill:'both'})
+  }
+ }
+ setTimeout(()=>burst.remove(),2300)
 }
+const reactions=['❤️','🥰','😘','😂','🍿','😭','🫶','💋','💞','🥹','😍','🤗','😚','🫂','💌','💘','🌹','💕','🤣','🙈','😳','🤭','😏','😇','🫠','🤩','😮','😱','😢','🥺','😴','🤫','😎','🔥','👏','✨','🌙','🐱','🧸','🍕','🍫','🥤']
+const notes=['I love you 💗','Wish I could hold your hand 🫶','This is so us 😂','One kiss, please 😘','I miss you 🥺','You’re my favorite part of tonight','Hide under the blanket with me? 🙈','Snack break, love? 🍿','One more episode? 👀','Goodnight, my love 🌙']
+let picker=null
+function closeTray(){
+ if(!picker)return
+ picker.setAttribute('aria-expanded','false')
+ $('tray').hidden=true;picker=null
+}
+function sendQuick(text,reaction=true){
+ closeTray()
+ api('chat',{text,reaction}).catch(()=>toast('Could not send. Try again.'))
+}
+function option(text,reaction){
+ const button=document.createElement('button')
+ button.textContent=text
+ button.onclick=()=>sendQuick(text,reaction)
+ return button
+}
+function toggleTray(trigger){
+ const repeat=picker===trigger
+ closeTray()
+ if(repeat)return
+ picker=trigger
+ const emoji=trigger===$('expand')
+ trigger.setAttribute('aria-expanded','true')
+ $('trayTitle').textContent=emoji?'Reactions':'Tap a love note to send'
+ $('choices').className=emoji?'emojis':'notes'
+ $('choices').replaceChildren(...(emoji?reactions:notes).map(text=>option(text,emoji)))
+ $('tray').hidden=false
+ $('choices').scrollTop=0
+}
+$('expand').onclick=()=>toggleTray($('expand'))
+$('notes').onclick=()=>toggleTray($('notes'))
+$('hug').onclick=()=>sendQuick(hugText)
+$('heart').onclick=()=>sendQuick('❤️')
+$('dismiss').onclick=closeTray
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&picker){picker.focus();closeTray()}})
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tray,#expand,#notes'))closeTray()})
+for(const text of reactions.slice(0,6))$('expand').before(option(text,true))
 async function poll(){
  const then=performance.now()
  try{
@@ -125,11 +188,11 @@ async function poll(){
  const host=room.role==='host',m=room.movie,p=room.play
  $('invite').hidden=$('more').hidden=!host
  $('choose').hidden=!host
- if(!host)$('hint').textContent='Waiting for a movie…'
+ if(!host)$('hint').textContent='Your date is picking the movie…'
  $('count').innerHTML=icon('users')+(room.other?'2/2':'1/2')
  partnerIcon(room.other)
  $('presence').textContent=room.other?'Watching together':'Waiting for partner'
- if(!uploading&&(!failed||changed))$('sync').textContent=p.held?'Waiting for both players to be ready…':m?m.name:(room.other?'Both of you are here':'Playback syncs automatically')
+ if(!uploading&&(!failed||changed))$('sync').textContent=p.held?'Waiting for both players to be ready…':m?m.name:(room.other?'Your date is here 💕':'Playback syncs automatically')
  $('play').disabled=$('seek').disabled=!m
  if(changed){
  failed=false;rev=-1;drag=false;video.hidden=!m;$('resume').hidden=true

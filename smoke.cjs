@@ -6,13 +6,28 @@ if(server)server.stderr.pipe(process.stderr)
  const url=site||await new Promise(r=>server.stdout.once('data',b=>r(b.toString().trim().split(' ').pop())))
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try{
- const a=await browser.newPage({viewport:{width:1366,height:768}}),b=await browser.newPage({viewport:{width:390,height:844}})
+ const a=await browser.newPage({viewport:{width:1366,height:768}}),b=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
  for(const p of [a,b]){p.on('pageerror',e=>console.log(e.message));p.setDefaultTimeout(35000);p.on('console',m=>{if(m.type()==='error')console.log(m.text().split('#')[0])})}
  await a.goto(url);if(site)await a.waitForFunction(()=>window.direct?.invite().length>0);await a.click('#invite');const link=await a.inputValue('#url');await a.click('#close')
  await a.screenshot({path:'desktop.png'})
  await b.goto(link);await b.waitForSelector('text=Watching together');await b.screenshot({path:'mobile.png'})
  await b.fill('#message','Hello');await b.press('#message','Enter');await a.waitForSelector('text=Hello')
  console.log('chat passed')
+ await b.tap('#notes')
+ await b.tap('#choices button:first-child')
+ await a.waitForSelector('#history .bubble:has-text("I love you")')
+ await a.click('#hug')
+ await b.waitForSelector('.burst strong')
+ await b.tap('#expand')
+ assert.equal(await b.locator('#choices button').count(),42)
+ await b.tap('#choices button:nth-child(7)')
+ await a.waitForSelector('#history .bubble:has-text("🫶")')
+ for(const width of [320,360,390,430]){
+  await b.setViewportSize({width,height:800})
+  assert.ok(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ }
+ await b.setViewportSize({width:390,height:844})
+ console.log('touch notes, hugs, reactions and phone widths passed')
  const webm=process.env.FORMAT==='webm'
  assert.match(await a.getAttribute('#file','accept'),/video\/\*/)
  const signature=await a.evaluate(async webm=>{
