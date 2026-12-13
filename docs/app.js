@@ -75,7 +75,7 @@ function timeline(){
 }
 video.ontimeupdate=timeline
 $('seek').oninput=()=>{drag=true;timeline()}
-$('seek').onchange=()=>{drag=false;control(video.duration*$('seek').value/1000,room.play.running)}
+$('seek').onchange=()=>{drag=false;control(video.duration*$('seek').value/1000,!video.paused)}
 let starting=false,command=0,lastJump=0
 function start(){
  if(starting)return
