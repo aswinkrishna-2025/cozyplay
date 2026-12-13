@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cozyplay · Movie night</title><link rel="stylesheet" href="style.css"><script defer src="scene.js"></script><script defer src="app.js"></script></head>
+<body>
+<header><div class="wrap"><b class="brand"><svg viewBox="0 0 36 32"><path fill="currentColor" d="M4 4H8V1H15V4H21V1H28V4H32V8H36V16H32V20H28V24H24V28H20V32H16V28H12V24H8V20H4V16H0V8H4Z"/><path fill="#201627" d="M14 8L25 14L14 21Z"/></svg>Cozyplay</b><span class="grow"></span><button id="about" data-i="help" title="How to watch together" aria-label="Help"></button><span class="sep"></span><div class="person"><canvas width="16" height="16" class="avatar"></canvas>You</div></div></header>
+<main class="wrap">
+<div class="heading"><h1>Movie night</h1><span class="badge" data-i="lock">Private room</span><span class="grow"></span><button id="invite" class="primary" data-i="link" hidden>Invite partner</button></div>
+<div class="grid">
+<section>
+<div id="screen">
+<canvas id="scene" width="512" height="288"></canvas>
+<video playsinline preload="auto" hidden></video>
+<div id="intro"><h2>Just the two of us</h2><p id="hint">Choose a movie to watch together.</p><button id="choose" class="primary" data-i="folder" hidden>Choose MP4</button></div>
+<div id="fx"></div>
+<button id="resume" class="primary" hidden>Tap to join playback</button>
+<div id="controls">
+<input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
+<div class="row"><button id="play" data-i="play" aria-label="Play"></button><button id="mute" data-i="volume" aria-label="Mute"></button><input id="volume" type="range" min="0" max="1" step=".01" value="1" aria-label="Volume"><span id="time">0:00 <em>/</em> 0:00</span><span class="grow"></span><button id="full" data-i="full" title="Fullscreen" aria-label="Fullscreen"></button></div>
+</div></div>
+<div class="under"><div class="people"><canvas width="16" height="16" class="avatar"></canvas><canvas width="16" height="16" id="partner"></canvas></div><div><strong id="presence">Waiting for partner</strong><small id="sync">Connecting…</small></div><span class="grow"></span><button id="more" data-i="more" aria-label="Room options" hidden></button></div>
+</section>
+<aside><div class="chathead" data-i="chat">Room chat<span class="grow"></span><span id="count" data-i="users">1/2</span></div>
+<div id="history" aria-live="polite"><div id="empty"><canvas width="32" height="28" id="letter"></canvas><strong>Say hello</strong><small>Send a message or a reaction</small></div></div>
+<div id="react"></div>
+<form><input id="message" autocomplete="off" placeholder="Write a message…" maxlength="400" aria-label="Message"><button data-i="send" aria-label="Send"></button></form></aside>
+</div>
+</main>
+<input type="file" accept=".mp4,video/mp4" hidden id="file">
+<dialog><button id="close" data-i="close" aria-label="Close"></button><h3></h3><p id="detail"></p><input readonly hidden id="url"><div id="actions"></div></dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>

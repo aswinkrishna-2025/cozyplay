@@ -1,0 +1,9 @@
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.zip
+.env*
+node_modules/
+desktop.png
+mobile.png

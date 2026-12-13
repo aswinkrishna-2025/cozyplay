@@ -1,0 +1,152 @@
+const $=id=>document.getElementById(id), video=document.querySelector('video'),dialog=document.querySelector('dialog')
+const icons={
+ help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
+ link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2',
+ folder:'M2 18V5h7l3 3h9v3M2 19l3-8h18l-3 8z',
+ play:'M6 4l13 8-13 8z',pause:'M6 4h3v16H6zM15 4h3v16h-3z',
+ volume:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14',
+ muted:'M3 9h4l5-5v16l-5-5H3zM16 10l5 5M21 10l-5 5',
+ full:'M3 9V4h6M15 4h6v5M21 15v5h-6M9 20H3v-5',
+ chat:'M3 6q0-3 3-3h12q3 0 3 3v9q0 3-3 3H9l-6 4zM8 10h.1M12 10h.1M16 10h.1',
+ users:'M15 21v-2a6 5 0 0 0-13 0v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4q6 3 0 7M17 14q5 1 5 7',
+ more:'M4 12h.2M12 12h.2M20 12h.2',send:'M2 10l20-8-8 20-3-9zM11 13L22 2',close:'M5 5l14 14M5 19L19 5'
+}
+const icon=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(['play','pause'].includes(i)?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(i==='more'?4:1.8)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>'
+document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i)))
+let token=location.hash.slice(1),client=localStorage.client||=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+let room,rev=-1,pending=0,drag=false,uploading=false,lastId=0,first=true,fatal=false,timer,hide,failed=false
+function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3000)}
+function modal(title,text,buttons=[],url=''){
+ document.querySelector('h3').textContent=title;$('detail').textContent=text
+ $('url').hidden=!url;$('url').value=url;$('actions').replaceChildren()
+ buttons.forEach(([name,cb],i)=>{let b=document.createElement('button');b.textContent=name;if(!i)b.className='primary';b.onclick=cb;$('actions').append(b)})
+ dialog.showModal()
+}
+$('close').onclick=()=>dialog.close()
+$('about').onclick=()=>modal('Watching together','Choose a browser-compatible MP4 (H.264 + AAC works best). Keep the server running and your PC awake.\n\nInvite your partner using the room link. Either viewer can play, pause or seek. Volume stays personal.\n\nThe host can end the room from the ••• menu to clear chat, remove the temporary movie and change the link.')
+$('invite').onclick=()=>{
+ const url=room.invite
+ if(!url)return modal('No invite address yet','For local viewing, connect to Wi-Fi. For online viewing, check the tunnel window and try again once the link is ready.')
+ const local=url.startsWith('http://')
+ modal('Invite your partner',(local?'This link works on the same network only. For different networks, use Start Online.':'Share this link privately. Anyone with it can access the movie and chat.')+' Send only to your partner.',[['Copy link',async()=>{
+ $('url').select()
+ try{if(navigator.clipboard)await navigator.clipboard.writeText(url);else if(!document.execCommand('copy'))throw Error();dialog.close();toast('Invite link copied')}catch{ $('detail').textContent='Copy the selected link manually.' }
+ }]],url)
+}
+async function api(path,data={}){
+ const res=await fetch('/'+path,{method:'POST',headers:{Authorization:token,'X-Client':client},body:JSON.stringify(data)})
+ if(!res.ok)throw Error(String(res.status))
+ return res.json()
+}
+function choose(){dialog.close();$('file').click()}
+$('choose').onclick=choose
+$('more').onclick=()=>modal('Room options',room.movie?.name||'No movie selected',[[room.movie?'Change movie':'Choose MP4',choose],['End room',()=>modal('End this room?','This disconnects your partner, clears chat, deletes the temporary copy and expires the invite.',[['End room',async()=>{try{await api('end');location.reload()}catch{toast('Could not end room')}}],['Cancel',()=>dialog.close()]])]])
+$('file').onchange=()=>{
+ const f=$('file').files[0];$('file').value=''
+ if(!f||uploading)return
+ if(!/\.mp4$/i.test(f.name))return toast('Choose an MP4 file')
+ const req=new XMLHttpRequest()
+ req.open('POST','/upload');req.setRequestHeader('Authorization',token);req.setRequestHeader('X-Client',client);req.setRequestHeader('X-Name',encodeURIComponent(f.name))
+ uploading=true;$('more').disabled=$('choose').disabled=true
+ req.upload.onprogress=e=>$('sync').textContent='Preparing local copy · '+Math.floor(e.loaded/f.size*100)+'%'
+ req.onloadend=()=>{uploading=false;$('more').disabled=$('choose').disabled=false;if(req.status!==200)modal('Could not prepare movie','Check that this is an MP4 under 50 GB and there is enough free disk space.')}
+ req.send(f)
+}
+function clock(t){
+ const n=Math.floor(t||0),pad=x=>String(x).padStart(2,'0')
+ return (n>=3600?Math.floor(n/3600)+':'+pad(Math.floor(n/60)%60):Math.floor(n/60))+':'+pad(n%60)
+}
+const fill=el=>el.style.setProperty('--p',100*el.value/el.max+'%')
+function timeline(){
+ const duration=video.duration||0
+ if(!drag)$('seek').value=duration?1000*video.currentTime/duration:0
+ fill($('seek'));$('time').textContent=clock(drag?duration*$('seek').value/1000:video.currentTime)+'  /  '+clock(duration)
+}
+video.ontimeupdate=timeline
+$('seek').oninput=()=>{drag=true;timeline()}
+$('seek').onchange=()=>{drag=false;control(video.duration*$('seek').value/1000,room.play.running)}
+function start(){video.play().then(()=>$('resume').hidden=true).catch(e=>{if(e.name==='NotAllowedError')$('resume').hidden=false})}
+$('resume').onclick=start
+async function control(at,running){
+ if(!room?.movie||!Number.isFinite(at)||!video.readyState)return
+ pending++
+ if(Math.abs(video.currentTime-at)>.1)video.currentTime=at
+ if(running)start();else video.pause()
+ try{await api('control',{id:room.movie.id,at,running})}catch{toast('Playback update failed')}finally{pending--}
+}
+$('play').onclick=()=>control(video.ended?0:video.currentTime,video.paused)
+video.onclick=()=>{if(!$('screen').classList.contains('quiet'))$('play').click()}
+video.onended=()=>{if(room?.play.running)control(video.duration,false)}
+video.onerror=()=>{failed=true;$('sync').textContent='Cannot play this file. Try an H.264/AAC MP4 or check the server.'}
+video.onvolumechange=()=>{$('mute').innerHTML=icon(video.muted||!video.volume?'muted':'volume');$('volume').value=video.muted?0:video.volume;fill($('volume'))}
+$('volume').oninput=()=>{video.muted=false;video.volume=Number($('volume').value)}
+$('mute').onclick=()=>{video.muted=!video.muted}
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('screen').requestFullscreen?.()||video.webkitEnterFullscreen?.()
+function wake(){clearTimeout(hide);$('screen').classList.remove('quiet');hide=setTimeout(()=>{if(!video.paused&&!drag)$('screen').classList.add('quiet')},2800)}
+$('screen').onpointermove=$('screen').onpointerup=wake
+video.onplay=video.onpause=()=>{wake();$('play').innerHTML=icon(video.paused?'play':'pause');$('play').ariaLabel=video.paused?'Play':'Pause'}
+document.onkeydown=e=>{if(dialog.open||e.target.matches('input,button'))return;if(e.code==='Space'){e.preventDefault();$('play').click()}}
+function chat(messages){
+ for(const msg of messages){
+ if(msg.id<=lastId)continue
+ lastId=msg.id
+ $('empty').hidden=true
+ const el=document.createElement('div');el.className='bubble'+(msg.role===room.role?' mine':'');el.textContent=msg.text
+ const h=$('history');h.append(el);if(h.children.length>81)h.children[1].remove();h.scrollTop=h.scrollHeight
+ if(msg.reaction&&!first){
+ const f=document.createElement('span');f.textContent=msg.text;f.style.cssText='position:absolute;font-size:36px;bottom:13%;left:'+(15+Math.random()*70)+'%'
+ $('fx').append(f);f.animate([{transform:'translateY(0)'},{transform:'translateY(-180px)',opacity:0}],2200).onfinish=()=>f.remove()
+ }
+ }
+ first=false
+}
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();const text=$('message').value.trim();if(!text)return
+ $('message').value=''
+ try{await api('chat',{text})}catch{$('message').value=text;toast('Message not sent')}
+}
+for(const text of ['❤️','😂','😍','😮','😢','🍿']){
+ const b=document.createElement('button');b.textContent=text;b.onclick=()=>api('chat',{text,reaction:true}).catch(()=>toast('Reaction not sent'));$('react').append(b)
+}
+async function poll(){
+ const then=performance.now()
+ try{
+ const next=await api('state')
+ const changed=next.movie?.id!==room?.movie?.id
+ room=next
+ const host=room.role==='host',m=room.movie,p=room.play
+ $('invite').hidden=$('more').hidden=!host
+ $('choose').hidden=!host
+ if(!host)$('hint').textContent='Waiting for a movie…'
+ $('count').innerHTML=icon('users')+(room.other?'2/2':'1/2')
+ partnerIcon(room.other)
+ $('presence').textContent=room.other?'Watching together':'Waiting for partner'
+ if(!uploading&&(!failed||changed))$('sync').textContent=m?m.name:(room.other?'Both of you are here':'Playback syncs automatically')
+ $('play').disabled=$('seek').disabled=!m
+ if(changed){
+ failed=false;rev=-1;drag=false;video.hidden=!m;$('resume').hidden=true
+ $('intro').hidden=$('scene').hidden=!!m
+ if(m)video.src='/film/'+m.id
+ else{video.removeAttribute('src');video.load()}
+ }
+ chat(room.chat)
+ if(m&&video.readyState>=1&&!pending&&!drag&&!failed){
+ const target=Math.min(video.duration,p.at+(p.running?(performance.now()-then)/2000:0))
+ const drift=target-video.currentTime
+ if(!video.seeking&&(Math.abs(drift)>(rev!==p.rev ? .15 : 1.5))&&(rev!==p.rev||video.readyState>=3))video.currentTime=target
+ video.playbackRate=p.running&&Math.abs(drift)>.25?1+Math.sign(drift)*.04:1
+ if(!p.running){video.pause();$('resume').hidden=true}
+ else if(video.paused&&!video.ended&&$('resume').hidden)start()
+ rev=p.rev
+ }
+ }catch(e){
+ if(e.message==='403'||e.message==='409'){
+ fatal=true;video.pause();video.removeAttribute('src');video.load();$('history').replaceChildren();$('sync').textContent='Room unavailable'
+ modal(e.message==='409'?'Room is full':'Private room',e.message==='409'?'The partner seat is taken. If you switched devices, close the other tab and retry in 12 seconds.':'Open your full invite link, or ask for a fresh one.',[['Retry',()=>location.reload()]])
+ }else $('sync').textContent='Reconnecting…'
+ }
+ if(!fatal)setTimeout(poll,600)
+}
+poll()
+
