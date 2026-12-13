@@ -27,7 +27,7 @@ function modal(title,text,buttons=[],url=''){
  dialog.showModal()
 }
 $('close').onclick=()=>dialog.close()
-$('about').onclick=()=>modal('Watching together','Choose a video. Its original sound is shared with your partner. Both browsers must support the audio and video codecs. Keep the host tab open and your PC awake.\n\nInvite your partner using the room link. Only the host controls playback. Volume and mute are personal. Tap a floating message to reply, or use the chat icon in the player.\n\nThe host can end the room from the ••• menu to clear chat, stop sharing and change the link.')
+$('about').onclick=()=>modal('Watching together','Choose a video. Its original sound is shared with your partner. Smooth adapts to the connection. Tap the signal bars to check playback or change guest quality. Keep the host tab open and your PC awake.\n\nInvite your partner using the room link. Only the host controls playback. Volume and mute are personal. Tap a floating message to reply, or use the chat icon in the player.\n\nThe host can end the room from the ••• menu to clear chat, stop sharing and change the link.')
 $('invite').onclick=()=>{
  const url=window.direct?direct.invite():room.invite
  if(window.direct&&!url)return modal('Connecting to the room service','Give it a few seconds and try again. If the connection fails, check your network and reload the page.')
@@ -68,9 +68,10 @@ function clock(t){
 }
 const fill=el=>el.style.setProperty('--p',100*el.value/el.max+'%')
 function timeline(){
- const duration=video.duration||0
- if(!drag)$('seek').value=duration?1000*video.currentTime/duration:0
- fill($('seek'));$('time').textContent=clock(drag?duration*$('seek').value/1000:video.currentTime)+'  /  '+clock(duration)
+ const duration=live?room.movie?.duration||0:video.duration||0
+ const current=live?room.play.at:video.currentTime
+ if(!drag)$('seek').value=duration?1000*current/duration:0
+ fill($('seek'));$('time').textContent=clock(drag?duration*$('seek').value/1000:current)+'  /  '+clock(duration)
 }
 video.ontimeupdate=timeline
 $('seek').oninput=()=>{drag=true;timeline()}
@@ -104,7 +105,7 @@ video.onclick=()=>{
  else wake()
 }
 video.onended=()=>{if(room?.play.running)control(video.duration,false)}
-video.onerror=()=>{failed=true;$('sync').textContent='This browser could not play the stream. Check the connection or try MP4 (H.264 + AAC) or WebM (VP9 + Opus).'}
+video.onerror=()=>{if(live){streamMode(false);return}failed=true;$('sync').textContent='This browser could not play the stream. Check the connection or try MP4 (H.264 + AAC) or WebM (VP9 + Opus).'}
 video.onvolumechange=()=>{$('mute').innerHTML=icon(video.muted||!video.volume?'muted':'volume');$('volume').value=video.muted?0:video.volume;fill($('volume'))}
 $('volume').oninput=()=>{video.muted=false;video.volume=Number($('volume').value)}
 $('mute').onclick=()=>{video.muted=!video.muted}
@@ -267,10 +268,110 @@ $('dismiss').onclick=closeTray
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&picker){picker.focus();closeTray()}})
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tray,#expand,#notes'))closeTray()})
 for(const text of reactions.slice(0,6))$('expand').before(option(text,true))
+// Signal measures guest-to-host application round trips, not radio strength.
+let live=false,preferred=true,modeKey='',ping=null,lastResponse=0,modeTime=0,stuck=0,repairs=0,previousFrames=-1
+function streamMode(enable){
+ live=enable
+ modeKey=live?crypto.randomUUID():''
+ window.direct?.receiveMode(modeKey)
+ modeTime=performance.now();stuck=0;previousFrames=-1
+ failed=false;rev=-1;starting=false
+ video.srcObject=null
+ video.removeAttribute('src')
+ video.playbackRate=1
+ if(!live&&room.movie){
+  if(window.direct&&room.role==='guest'&&!navigator.serviceWorker?.controller){
+   const id=room.movie.id
+   let attempts=0
+   const wait=setInterval(()=>{
+    if(live||room.movie?.id!==id||fatal)return clearInterval(wait)
+    if(navigator.serviceWorker?.controller){
+     video.src=direct.source(room.movie)
+     clearInterval(wait)
+    }else if(++attempts>50){
+     clearInterval(wait);failed=true
+     $('sync').textContent='Original needs a regular browser window. Try Smooth or reopen the invite in Chrome.'
+    }
+   },100)
+  }else video.src=window.direct?direct.source(room.movie):'/film/'+room.movie.id
+ }
+ else video.load()
+}
+function selectMode(smooth){
+ preferred=smooth;repairs=0
+ if(room?.role==='guest'&&room.movie?.smooth&&live!==smooth)streamMode(smooth)
+}
+$('smooth').onclick=()=>selectMode(true)
+$('original').onclick=()=>selectMode(false)
+function showPanel(show){
+ $('netPanel').hidden=!show
+ $('signal').setAttribute('aria-expanded',String(show))
+}
+$('signal').onclick=()=>showPanel($('netPanel').hidden)
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#network'))showPanel(false)})
+function localNetwork(){
+ let ahead=0
+ if(!live)for(let i=0;i<video.buffered.length;i++){
+  if(video.buffered.start(i)<=video.currentTime&&video.buffered.end(i)>=video.currentTime)ahead=Math.floor(video.buffered.end(i)-video.currentTime)
+ }
+ const status=!navigator.onLine?'Offline':!room?.movie?'Connected':failed?'Video error':
+  !room.play.running?'Ready':!$('resume').hidden?'Tap to start':
+  live&&!video.srcObject?'Connecting':video.readyState<3||stuck&&performance.now()-stuck>1400?'Buffering':video.paused?'Paused':'Playing'
+ return {ping,status,ahead,mode:live?'Smooth':'Original',height:video.videoHeight}
+}
+function signal(){
+ if(!room)return
+ const host=room.role==='host',directMode=!!window.direct
+ const guest=host&&directMode
+ const net=guest?room.guest:localNetwork()
+ $('network').hidden=!room.other&&!room.movie
+ $('modes').hidden=host||!directMode||!room.movie?.smooth
+ $('smooth').setAttribute('aria-pressed',String(live))
+ $('original').setAttribute('aria-pressed',String(!live))
+ const ms=net?.ping
+ const status=!navigator.onLine||fatal?'Offline':performance.now()-lastResponse>5500?'Reconnecting':
+  guest&&!room.other?'Waiting':net?.status||'Connecting'
+ const valid=Number.isFinite(ms)
+ const n=['Offline','Waiting','Reconnecting','Connecting'].includes(status)||!valid?0:
+  status==='Buffering'||status==='Video error'?1:ms<100?4:ms<200?3:ms<400?2:1
+ $('bars').dataset.level=n
+ $('quality').textContent=['Playing','Ready','Connected'].includes(status)&&valid?Math.round(ms)+' ms':status
+ $('netTitle').textContent=(guest?'Partner · ':'')+status
+ $('stats').textContent=[valid?Math.round(ms)+' ms round trip':'Measuring connection',room.movie&&net?.mode,net?.height?net.height+'p':'',room.movie&&net?.mode==='Original'?net.ahead+'s buffered':''].filter(Boolean).join(' · ')
+ $('netHint').textContent=guest?'These bars show your partner’s connection to you.':room.movie?.smooth?'Smooth adjusts picture quality to the connection. Original sends the full file quality.':'Bars show connection delay and buffering.'
+}
+setInterval(signal,1000)
+function receiveLive(p){
+ const remote=direct.remote()
+ if(remote&&video.srcObject!==remote){
+  video.srcObject=remote;modeTime=performance.now();stuck=0
+ }
+ timeline()
+ if(!p.running){
+  if(!video.paused)video.pause()
+  $('resume').hidden=true
+  stuck=0;modeTime=performance.now()
+  return
+ }
+ if(!remote&&performance.now()-modeTime<10000)return
+ if(remote&&video.paused&&$('resume').hidden)start()
+ if(!$('resume').hidden||document.hidden){stuck=0;return}
+ const frames=video.getVideoPlaybackQuality?.().totalVideoFrames
+ if(!remote||video.readyState<2||remote.getVideoTracks()[0]?.muted||(frames>0&&frames===previousFrames)){
+  if(!stuck)stuck=performance.now()
+ }else stuck=0
+ previousFrames=frames
+ if(!remote||stuck&&performance.now()-stuck>7000){
+  streamMode(++repairs<2||!navigator.serviceWorker?.controller)
+ }
+}
 async function poll(){
  const then=performance.now(),before=command
  try{
- const next=await api('state',{lastId})
+ const next=await api('state',{lastId,film:room?.movie?.id,smooth:modeKey,network:localNetwork()})
+ lastResponse=performance.now()
+ const elapsed=lastResponse-then
+ if(next.role==='guest'||!window.direct)ping=ping===null?elapsed:ping*.7+elapsed*.3
  const changed=next.movie?.id!==room?.movie?.id
  room=next
  const host=room.role==='host',m=room.movie,p=room.play
@@ -290,11 +391,13 @@ async function poll(){
  if(changed){
  failed=false;rev=-1;drag=false;video.hidden=!m;$('resume').hidden=true
  $('intro').hidden=$('scene').hidden=!!m
- if(m)video.src=window.direct?direct.source(m):'/film/'+m.id
- else{video.removeAttribute('src');video.load()}
+ repairs=0
+ streamMode(!!(!host&&m?.smooth&&preferred))
  }
  chat(room.chat)
- if(m&&before===command&&video.readyState>=1&&!pending&&!drag&&!failed){
+ signal()
+ if(live)receiveLive(p)
+ else if(m&&before===command&&video.readyState>=1&&!pending&&!drag&&!failed){
  const now=performance.now()
  const target=Math.min(video.duration,p.at+(p.running?Math.min(.4,(now-then)/2000):0))
  const drift=target-video.currentTime

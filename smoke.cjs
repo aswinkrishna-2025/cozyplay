@@ -28,6 +28,7 @@ if(server)server.stderr.pipe(process.stderr)
  }
  await b.setViewportSize({width:390,height:844})
  console.log('touch notes, hugs, reactions and phone widths passed')
+ const smooth=site&&!!process.env.SMOOTH
  const webm=process.env.FORMAT==='webm'
  assert.match(await a.getAttribute('#file','accept'),/video\/\*/)
  if(site)await a.evaluate(()=>{
@@ -59,6 +60,13 @@ if(server)server.stderr.pipe(process.stderr)
  if(blob.size<524288)throw Error('Need a multi-block fixture')
  return Array.from(new Uint8Array(await blob.slice(131064,131080).arrayBuffer()))
  },webm)
+ if(site){
+  await b.waitForFunction(()=>document.querySelector('#smooth').getAttribute('aria-pressed')==='true')
+  if(!smooth){
+   await b.tap('#signal');await b.tap('#original');await b.tap('#signal')
+  }
+ }
+ if(!smooth){
  await b.waitForFunction(()=>document.querySelector('video').readyState>=2)
  const film=await b.locator('video').evaluate(v=>v.src)
  const result=await b.evaluate(async url=>{const r=await fetch(url,{headers:{Range:'bytes=131064-131079'}});return [r.status,r.headers.get('content-type'),Array.from(new Uint8Array(await r.arrayBuffer()))]},film)
@@ -70,16 +78,29 @@ if(server)server.stderr.pipe(process.stderr)
  assert.equal((await fetch(link.split('#')[0]+'state',{method:'POST'})).status,403)
  console.log('range, room limit and private access passed')
  }
+ }else{
+  await a.waitForFunction(()=>document.querySelector('video').readyState>=2)
+  await a.click('#play')
+  await b.waitForFunction(()=>document.querySelector('video').srcObject?.getVideoTracks().length>0,{},{timeout:12500})
+  console.log('adaptive stream received')
+ }
  await b.evaluate(async()=>{
-  const ctx=new AudioContext(),src=ctx.createMediaElementSource(document.querySelector('video'))
+  const ctx=new AudioContext(),el=document.querySelector('video')
+  const src=el.srcObject?ctx.createMediaStreamSource(el.srcObject):ctx.createMediaElementSource(el)
   window.meter=ctx.createAnalyser();src.connect(meter);meter.connect(ctx.destination);await ctx.resume()
  })
- await a.click('#play')
+ if(!smooth)await a.click('#play')
  await b.waitForFunction(()=>!document.querySelector('video').paused||!document.getElementById('resume').hidden)
  if(await b.isVisible('#resume'))await b.click('#resume')
  await b.waitForFunction(()=>document.querySelector('video').currentTime>.5)
+ if(smooth)console.log(await b.evaluate(()=>{const v=document.querySelector('video');return [v.srcObject?.getTracks().map(t=>[t.kind,t.muted,t.readyState]),v.videoWidth,v.paused,v.muted,v.getVideoPlaybackQuality().totalVideoFrames]}))
  await b.waitForFunction(()=>{const v=new Uint8Array(meter.frequencyBinCount);meter.getByteFrequencyData(v);return Math.max(...v)>50},{},{timeout:3500})
- console.log('guest decoded audio',await b.evaluate(()=>document.querySelector('video').duration))
+ if(smooth){
+  await b.waitForFunction(()=>document.querySelector('video').videoWidth>0&&document.querySelector('video').getVideoPlaybackQuality().totalVideoFrames>4)
+  await a.waitForFunction(()=>document.querySelector('#netTitle').textContent.includes('Playing'))
+  console.log('guest receiving frames, host sees',await a.textContent('#stats'))
+ }
+ console.log('guest decoded audio')
  await a.evaluate(()=>{window.pauses=0;document.querySelector('video').addEventListener('pause',()=>window.pauses++)})
  const initial=await a.locator('video').evaluate(v=>v.currentTime)
  await b.locator('video').evaluate(v=>{
@@ -123,7 +144,8 @@ if(server)server.stderr.pipe(process.stderr)
  await a.locator('video').hover()
  await a.click('#play');await b.waitForFunction(()=>document.querySelector('video').paused)
  await a.locator('#seek').evaluate(e=>{e.value=200;e.dispatchEvent(new Event('change'))})
- await b.waitForFunction(()=>{const v=document.querySelector('video');return Math.abs(v.currentTime-v.duration*.2)<.3})
+ if(smooth)await b.waitForFunction(()=>Math.abs(document.querySelector('#seek').value-200)<20)
+ else await b.waitForFunction(()=>{const v=document.querySelector('video');return Math.abs(v.currentTime-v.duration*.2)<.3})
  console.log('play pause seek passed')
  await a.click('#more');await a.click('text=End room');await a.click('button:has-text("End room")')
  await b.waitForSelector('dialog[open]');if(!site)assert.equal((await fetch(film)).status,403);console.log('end passed')
