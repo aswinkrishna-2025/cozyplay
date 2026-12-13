@@ -32,7 +32,8 @@ const server=http.createServer(async(req,res)=>{
  try{
  if(Object.hasOwn(files,path)){
  res.setHeader('Content-Type',path==='/'?'text/html; charset=utf-8':path.endsWith('.css')?'text/css':'text/javascript')
- return res.end(readFileSync(new URL('./public/'+files[path],import.meta.url)))
+ const source=readFileSync(new URL('./docs/'+files[path],import.meta.url),'utf8')
+ return res.end(path==='/'?source.replace(/<!-- peer -->.*?<!-- end peer -->/,''):source)
  }
  if(movie&&path==='/film/'+movie.id){
  const {size,id}=movie

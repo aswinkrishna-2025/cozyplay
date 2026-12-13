@@ -1,5 +1,13 @@
 # Cozyplay
 
+[Open Cozyplay](https://aswinkrishna-2025.github.io/cozyplay/) in Chrome or Edge. Choose a compatible MP4 (H.264 + AAC recommended), click **Invite partner**, and send the copied link privately. Your partner should open the full invite in a regular browser and tap to start if prompted. Either person can play, pause, or seek.
+
+Keep the host tab open and the PC awake. Reloading the host page creates a new room. Use **••• → End room** to stop sharing. Share only movies you have permission to share. Anyone with the invitation can join an available seat and save the original video bytes.
+
+The public GitHub Pages site uses PeerJS signaling and Google STUN to establish a WebRTC data channel. The two browsers exchange the original MP4 in chunks, playback updates and chat. GitHub does not store your selected movie or chat. The two peers may learn each other's network addresses. The guest needs service workers enabled. Some firewalls, mobile networks or strict NAT setups prevent direct connections. Playback quality depends on the host upload and guest download speed.
+
+## Optional Windows server fallback
+
 A private two-person movie room hosted on your Windows PC. Requires Node.js 22 or later. No npm install is needed to run it.
 
 ## Different networks

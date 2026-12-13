@@ -24,9 +24,10 @@ function modal(title,text,buttons=[],url=''){
  dialog.showModal()
 }
 $('close').onclick=()=>dialog.close()
-$('about').onclick=()=>modal('Watching together','Choose a browser-compatible MP4 (H.264 + AAC works best). Keep the server running and your PC awake.\n\nInvite your partner using the room link. Either viewer can play, pause or seek. Volume stays personal.\n\nThe host can end the room from the ••• menu to clear chat, remove the temporary movie and change the link.')
+$('about').onclick=()=>modal('Watching together','Choose a browser-compatible MP4 (H.264 + AAC works best). Keep the host tab open and your PC awake.\n\nInvite your partner using the room link. Either viewer can play, pause or seek. Volume stays personal.\n\nThe host can end the room from the ••• menu to clear chat, stop sharing and change the link.')
 $('invite').onclick=()=>{
- const url=room.invite
+ const url=window.direct?direct.invite():room.invite
+ if(window.direct&&!url)return modal('Connecting to the room service','Give it a few seconds and try again. If the connection fails, check your network and reload the page.')
  if(!url)return modal('No invite address yet','For local viewing, connect to Wi-Fi. For online viewing, check the tunnel window and try again once the link is ready.')
  const local=url.startsWith('http://')
  modal('Invite your partner',(local?'This link works on the same network only. For different networks, use Start Online.':'Share this link privately. Anyone with it can access the movie and chat.')+' Send only to your partner.',[['Copy link',async()=>{
@@ -35,17 +36,19 @@ $('invite').onclick=()=>{
  }]],url)
 }
 async function api(path,data={}){
+ if(window.direct)return direct.api(path,data)
  const res=await fetch('/'+path,{method:'POST',headers:{Authorization:token,'X-Client':client},body:JSON.stringify(data)})
  if(!res.ok)throw Error(String(res.status))
  return res.json()
 }
 function choose(){dialog.close();$('file').click()}
 $('choose').onclick=choose
-$('more').onclick=()=>modal('Room options',room.movie?.name||'No movie selected',[[room.movie?'Change movie':'Choose MP4',choose],['End room',()=>modal('End this room?','This disconnects your partner, clears chat, deletes the temporary copy and expires the invite.',[['End room',async()=>{try{await api('end');location.reload()}catch{toast('Could not end room')}}],['Cancel',()=>dialog.close()]])]])
+$('more').onclick=()=>modal('Room options',room.movie?.name||'No movie selected',[[room.movie?'Change movie':'Choose MP4',choose],['End room',()=>modal('End this room?','This disconnects your partner, clears chat, stops sharing and expires the invite.',[['End room',async()=>{try{await api('end');location.reload()}catch{toast('Could not end room')}}],['Cancel',()=>dialog.close()]])]])
 $('file').onchange=()=>{
  const f=$('file').files[0];$('file').value=''
  if(!f||uploading)return
  if(!/\.mp4$/i.test(f.name))return toast('Choose an MP4 file')
+ if(window.direct)return direct.select(f)
  const req=new XMLHttpRequest()
  req.open('POST','/upload');req.setRequestHeader('Authorization',token);req.setRequestHeader('X-Client',client);req.setRequestHeader('X-Name',encodeURIComponent(f.name))
  uploading=true;$('more').disabled=$('choose').disabled=true
@@ -127,7 +130,7 @@ async function poll(){
  if(changed){
  failed=false;rev=-1;drag=false;video.hidden=!m;$('resume').hidden=true
  $('intro').hidden=$('scene').hidden=!!m
- if(m)video.src='/film/'+m.id
+ if(m)video.src=window.direct?direct.source(m):'/film/'+m.id
  else{video.removeAttribute('src');video.load()}
  }
  chat(room.chat)
@@ -141,12 +144,15 @@ async function poll(){
  rev=p.rev
  }
  }catch(e){
- if(e.message==='403'||e.message==='409'){
+ if(e.message==='direct'){
+ fatal=true;video.pause();$('sync').textContent='Connection unavailable'
+ modal('Could not connect','Keep the host tab open and use the latest invite. Try Chrome or Edge outside private mode. Some networks block direct connections. Switch networks and retry.',[['Retry',()=>location.reload()]])
+ }else if(e.message==='403'||e.message==='409'){
  fatal=true;video.pause();video.removeAttribute('src');video.load();$('history').replaceChildren();$('sync').textContent='Room unavailable'
- modal(e.message==='409'?'Room is full':'Private room',e.message==='409'?'The partner seat is taken. If you switched devices, close the other tab and retry in 12 seconds.':'Open your full invite link, or ask for a fresh one.',[['Retry',()=>location.reload()]])
+ modal(e.message==='409'?'Room is full':'Private room',e.message==='409'?'The partner seat is taken. Close the other tab and retry in a few seconds.':'Open your full invite link, or ask for a fresh one.',[['Retry',()=>location.reload()]])
  }else $('sync').textContent='Reconnecting…'
  }
- if(!fatal)setTimeout(poll,600)
+ if(!fatal)setTimeout(poll,500)
 }
 poll()
 

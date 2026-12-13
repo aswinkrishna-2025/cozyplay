@@ -1,0 +1,134 @@
+// The URL fragment holds a peer ID and a separate, one-room invitation secret.
+// Only send the secret over the connected data channel.
+window.direct=(()=>{
+ const [target,pass]=location.hash.slice(1).split('.')
+ const host=!target, secret=crypto.randomUUID()
+ const peer=new Peer(crypto.randomUUID(),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}})
+ const invite=()=>host&&peer.open?location.href.split('#')[0]+'#'+peer.id+'.'+secret:''
+ let partner,file,url,movie=null,seq=0,closed='',serial=0
+ const chat=[],pending=new Map()
+ let play={at:0,running:false,rev:0}
+ const send=(c,data)=>c.send(JSON.stringify(data))
+ const parse=data=>{try{return JSON.parse(data)}catch{return null}}
+ function select(f){
+  if(!host)return
+  if(url)URL.revokeObjectURL(url)
+  file=f;url=URL.createObjectURL(f)
+  movie={id:crypto.randomUUID(),name:f.name.slice(0,200),size:f.size}
+  play={at:0,running:false,rev:play.rev+1}
+ }
+ function act(path,data,role){
+  if(path==='control'&&movie&&movie.id===data.id&&Number.isFinite(data.at)&&data.at>=0){
+   play={at:data.at,running:!!data.running,since:performance.now(),rev:play.rev+1}
+  }else if(path==='chat'&&typeof data.text==='string'){
+   chat.push({id:++seq,role,text:data.text.slice(0,400),reaction:!!data.reaction})
+   if(chat.length>80)chat.shift()
+  }else if(path==='end'&&role==='host'){
+   if(partner?.open)send(partner,{error:'403'})
+   peer.destroy()
+  }
+  const at=play.at+(play.running?(performance.now()-play.since)/1000:0)
+  return {role,movie,play:{...play,at},chat,other:!!partner?.open,invite:role==='host'?invite():''}
+ }
+ // Split each file slice into small reliable WebRTC messages.
+ async function serve(c,msg){
+  const {id,path,data}=msg
+  if(path!=='read'){
+   send(c,{id,value:act(path,data,'guest')})
+   return
+  }
+  const {offset,length}=data
+  if(!file||movie.id!==data.movie||!Number.isSafeInteger(offset)||offset<0||
+     !Number.isSafeInteger(length)||length<1||length>524288||offset+length>file.size)return
+  const bytes=new Uint8Array(await file.slice(offset,offset+length).arrayBuffer())
+  for(let i=0;i<length&&c.open&&partner===c;i+=32768){
+   const part=bytes.subarray(i,i+32768)
+   const packet=new Uint8Array(part.length+4)
+   new DataView(packet.buffer).setUint32(0,id)
+   packet.set(part,4);c.send(packet.buffer)
+  }
+ }
+ peer.on('connection',c=>{
+  if(!host){c.close();return}
+  const leave=()=>{if(partner===c)partner=null}
+  c.on('close',leave);c.on('error',leave)
+  c.on('data',data=>{
+   const msg=parse(data)
+   if(!msg)return
+   if(partner!==c){
+    if(msg.key!==secret||partner?.open){
+     send(c,{error:msg.key!==secret?'403':'409'});return
+    }
+    partner=c;send(c,{ready:true});return
+   }
+   if(msg.data)serve(c,msg).catch(()=>c.close())
+  })
+ })
+ function disconnect(reason){
+  closed=closed||reason
+  for(const request of pending.values())request.reject(Error(closed))
+  pending.clear()
+ }
+ peer.on('error',e=>{
+  if(!host&&!partner?.open)disconnect(e.type==='peer-unavailable'?'403':'direct')
+ })
+ peer.on('disconnected',()=>{if(!peer.destroyed&&host)setTimeout(()=>{if(!peer.destroyed&&peer.disconnected)peer.reconnect()},2000)})
+ function request(path,data){
+  return new Promise((resolve,reject)=>{
+   if(closed||!partner?.open)return reject(Error(closed||'direct'))
+   const id=++serial
+   const timeout=setTimeout(()=>{pending.delete(id);reject(Error('direct'))},25000)
+   pending.set(id,{resolve,reject,timeout,bytes:path==='read'?new Uint8Array(data.length):null,pos:0})
+   send(partner,{id,path,data})
+  })
+ }
+ function receive(data){
+  const binary=data instanceof ArrayBuffer
+  const msg=binary?{id:new DataView(data).getUint32(0)}:parse(data)
+  if(msg.error)return disconnect(msg.error)
+  if(msg.ready){connected=true;return}
+  const req=pending.get(msg.id)
+  if(!req)return
+  if(binary){
+   req.bytes.set(new Uint8Array(data,4),req.pos);req.pos+=data.byteLength-4
+   if(req.pos<req.bytes.length)return
+  }
+  clearTimeout(req.timeout);pending.delete(msg.id);req.resolve(binary?req.bytes.buffer:msg.value)
+ }
+ let connected=false
+ async function join(){
+  if(!navigator.serviceWorker)throw Error('direct')
+  navigator.serviceWorker.addEventListener('message',async e=>{
+   if(e.data.movie!==movie?.id)return
+   const port=e.ports[0]
+   try{
+    const bytes=await request('read',e.data)
+    port.postMessage(bytes,[bytes])
+   }catch{port.postMessage(null)}
+  })
+  await navigator.serviceWorker.register('./stream.js')
+  await navigator.serviceWorker.ready
+  if(!navigator.serviceWorker.controller)await new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true}))
+  if(!peer.open)await new Promise(r=>peer.once('open',r))
+  partner=peer.connect(target,{serialization:'raw',reliable:true})
+  partner.on('open',()=>send(partner,{key:pass}))
+  partner.on('data',receive)
+  partner.on('close',()=>disconnect('403'))
+  partner.on('error',()=>disconnect('direct'))
+ }
+ if(!host){
+  document.getElementById('hint').textContent='Connecting to your partner…'
+  join().catch(()=>disconnect('direct'))
+  setTimeout(()=>{if(!connected)disconnect('direct')},25000)
+ }
+ async function api(path,data){
+  if(host)return act(path,data,'host')
+  while(!connected&&!closed)await new Promise(r=>setTimeout(r,100))
+  if(closed)throw Error(closed)
+  const state=await request(path,data)
+  movie=state.movie
+  return state
+ }
+ window.addEventListener('pagehide',()=>peer.destroy())
+ return {api,select,invite,source:m=>host?url:'./media/'+m.id+'/'+m.size+'.mp4'}
+})()
