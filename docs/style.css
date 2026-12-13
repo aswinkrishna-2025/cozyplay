@@ -230,3 +230,19 @@ dialog.themePicker{width:min(92%,680px);max-height:90dvh;overflow:auto}
 #joinLink{background:var(--base);border:1px solid var(--line);width:100%;padding:12px;border-radius:9px;margin-bottom:16px;font-size:16px}
 @media(max-width:620px){#join{height:38px;padding:0 11px;font-size:14px}.pickRow{gap:6px}}
 @media(max-width:370px){#join,#choose{font-size:12px;height:33px;padding:0 9px}}
+#downloads{display:flex;align-items:center;gap:12px;margin:20px 0 0;padding:17px 0 0;border-top:1px solid var(--line)}
+#downloads strong{margin-right:auto}
+#downloads a{display:flex;align-items:center;gap:11px;min-width:158px;min-height:54px;padding:8px 14px;color:inherit;text-decoration:none;font-size:14px;font-weight:600;background:var(--panel);border:1px solid var(--line);border-radius:13px}
+#downloads svg{color:var(--pink)}
+#downloads svg:last-child{margin-left:auto;width:17px;color:var(--muted)}
+#downloads small{font-weight:400;font-size:12px;margin-top:1px}
+#downloads a:is(:hover,:focus-visible){border-color:var(--pink)}
+#downloads a:hover svg:last-child{color:var(--pink)}
+@media(max-width:620px){
+ #downloads{margin-top:13px;padding-top:12px;gap:8px}
+ #downloads strong{display:none}
+ #downloads a{flex:1;min-width:0;padding:7px 10px;gap:7px;font-size:13px}
+ #downloads svg{width:18px}
+}
+@media(max-width:370px){#downloads a{padding-inline:7px;gap:5px}}
+@media(min-width:941px){main.wrap{padding-bottom:28px}}
