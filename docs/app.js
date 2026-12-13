@@ -24,7 +24,7 @@ function modal(title,text,buttons=[],url=''){
  dialog.showModal()
 }
 $('close').onclick=()=>dialog.close()
-$('about').onclick=()=>modal('Watching together','Choose a browser-compatible MP4 (H.264 + AAC works best). Keep the host tab open and your PC awake.\n\nInvite your partner using the room link. Either viewer can play, pause or seek. Volume stays personal.\n\nThe host can end the room from the ••• menu to clear chat, stop sharing and change the link.')
+$('about').onclick=()=>modal('Watching together','Choose a video. Its original sound is shared with your partner. Both browsers must support the audio and video codecs. Keep the host tab open and your PC awake.\n\nInvite your partner using the room link. Either viewer can play, pause or seek. Volume stays personal.\n\nThe host can end the room from the ••• menu to clear chat, stop sharing and change the link.')
 $('invite').onclick=()=>{
  const url=window.direct?direct.invite():room.invite
  if(window.direct&&!url)return modal('Connecting to the room service','Give it a few seconds and try again. If the connection fails, check your network and reload the page.')
@@ -43,18 +43,21 @@ async function api(path,data={}){
 }
 function choose(){dialog.close();$('file').click()}
 $('choose').onclick=choose
-$('more').onclick=()=>modal('Room options',room.movie?.name||'No movie selected',[[room.movie?'Change movie':'Choose MP4',choose],['End room',()=>modal('End this room?','This disconnects your partner, clears chat, stops sharing and expires the invite.',[['End room',async()=>{try{await api('end');location.reload()}catch{toast('Could not end room')}}],['Cancel',()=>dialog.close()]])]])
+$('more').onclick=()=>modal('Room options',room.movie?.name||'No movie selected',[[room.movie?'Change movie':'Choose video',choose],['End room',()=>modal('End this room?','This disconnects your partner, clears chat, stops sharing and expires the invite.',[['End room',async()=>{try{await api('end');location.reload()}catch{toast('Could not end room')}}],['Cancel',()=>dialog.close()]])]])
 $('file').onchange=()=>{
  const f=$('file').files[0];$('file').value=''
  if(!f||uploading)return
- if(!/\.mp4$/i.test(f.name))return toast('Choose an MP4 file')
- if(window.direct)return direct.select(f)
+ if(!f.size)return toast('This file is empty')
+ const ext=f.name.split('.').pop().toLowerCase()
+ const formats={mp4:'mp4',m4v:'mp4',webm:'webm',mkv:'x-matroska',mov:'quicktime',qt:'quicktime',avi:'x-msvideo',wmv:'x-ms-wmv',flv:'x-flv',mpg:'mpeg',mpeg:'mpeg',ogv:'ogg',ogg:'ogg','3gp':'3gpp','3g2':'3gpp2',ts:'mp2t',mts:'mp2t',m2ts:'mp2t',vob:'mpeg',asf:'x-ms-asf',f4v:'mp4'}
+ const type=Object.hasOwn(formats,ext)?'video/'+formats[ext]:/^video\/[a-z0-9.+-]+$/i.test(f.type)?f.type:'video/unknown'
+ if(window.direct)return direct.select(f,type)
  const req=new XMLHttpRequest()
  req.open('POST','/upload');req.setRequestHeader('Authorization',token);req.setRequestHeader('X-Client',client);req.setRequestHeader('X-Name',encodeURIComponent(f.name))
  uploading=true;$('more').disabled=$('choose').disabled=true
  req.upload.onprogress=e=>$('sync').textContent='Preparing local copy · '+Math.floor(e.loaded/f.size*100)+'%'
- req.onloadend=()=>{uploading=false;$('more').disabled=$('choose').disabled=false;if(req.status!==200)modal('Could not prepare movie','Check that this is an MP4 under 50 GB and there is enough free disk space.')}
- req.send(f)
+ req.onloadend=()=>{uploading=false;$('more').disabled=$('choose').disabled=false;if(req.status!==200)modal('Could not prepare movie','Check that the video is under 50 GiB and there is enough free disk space.')}
+ req.send(f.slice(0,f.size,type))
 }
 function clock(t){
  const n=Math.floor(t||0),pad=x=>String(x).padStart(2,'0')
@@ -70,7 +73,7 @@ video.ontimeupdate=timeline
 $('seek').oninput=()=>{drag=true;timeline()}
 $('seek').onchange=()=>{drag=false;control(video.duration*$('seek').value/1000,room.play.running)}
 function start(){video.play().then(()=>$('resume').hidden=true).catch(e=>{if(e.name==='NotAllowedError')$('resume').hidden=false})}
-$('resume').onclick=start
+$('resume').onclick=()=>{video.muted=false;start()}
 async function control(at,running){
  if(!room?.movie||!Number.isFinite(at)||!video.readyState)return
  pending++
@@ -81,7 +84,7 @@ async function control(at,running){
 $('play').onclick=()=>control(video.ended?0:video.currentTime,video.paused)
 video.onclick=()=>{if(!$('screen').classList.contains('quiet'))$('play').click()}
 video.onended=()=>{if(room?.play.running)control(video.duration,false)}
-video.onerror=()=>{failed=true;$('sync').textContent='Cannot play this file. Try an H.264/AAC MP4 or check the server.'}
+video.onerror=()=>{failed=true;$('sync').textContent='This browser could not play the stream. Check the connection or try MP4 (H.264 + AAC) or WebM (VP9 + Opus).'}
 video.onvolumechange=()=>{$('mute').innerHTML=icon(video.muted||!video.volume?'muted':'volume');$('volume').value=video.muted?0:video.volume;fill($('volume'))}
 $('volume').oninput=()=>{video.muted=false;video.volume=Number($('volume').value)}
 $('mute').onclick=()=>{video.muted=!video.muted}
@@ -115,7 +118,8 @@ for(const text of ['❤️','😂','😍','😮','😢','🍿']){
 async function poll(){
  const then=performance.now()
  try{
- const next=await api('state')
+ const next=await api('state',{id:room?.movie?.id,rev:room?.play.rev,time:video.currentTime,lastId,
+  waiting:!$('resume').hidden||video.seeking||(!video.ended&&video.readyState<3)})
  const changed=next.movie?.id!==room?.movie?.id
  room=next
  const host=room.role==='host',m=room.movie,p=room.play
@@ -125,7 +129,7 @@ async function poll(){
  $('count').innerHTML=icon('users')+(room.other?'2/2':'1/2')
  partnerIcon(room.other)
  $('presence').textContent=room.other?'Watching together':'Waiting for partner'
- if(!uploading&&(!failed||changed))$('sync').textContent=m?m.name:(room.other?'Both of you are here':'Playback syncs automatically')
+ if(!uploading&&(!failed||changed))$('sync').textContent=p.held?'Waiting for both players to be ready…':m?m.name:(room.other?'Both of you are here':'Playback syncs automatically')
  $('play').disabled=$('seek').disabled=!m
  if(changed){
  failed=false;rev=-1;drag=false;video.hidden=!m;$('resume').hidden=true
@@ -135,11 +139,12 @@ async function poll(){
  }
  chat(room.chat)
  if(m&&video.readyState>=1&&!pending&&!drag&&!failed){
- const target=Math.min(video.duration,p.at+(p.running?(performance.now()-then)/2000:0))
+ const target=Math.min(video.duration,p.at+(p.running&&!p.held?(performance.now()-then)/2000:0))
  const drift=target-video.currentTime
- if(!video.seeking&&(Math.abs(drift)>(rev!==p.rev ? .15 : 1.5))&&(rev!==p.rev||video.readyState>=3))video.currentTime=target
- video.playbackRate=p.running&&Math.abs(drift)>.25?1+Math.sign(drift)*.04:1
+ if(!video.seeking&&(Math.abs(drift)>(rev!==p.rev||p.held ? .15 : 1.5))&&(rev!==p.rev||video.readyState>=3))video.currentTime=target
+ video.playbackRate=p.running&&!p.held&&Math.abs(drift)>.25?1+Math.sign(drift)*.04:1
  if(!p.running){video.pause();$('resume').hidden=true}
+ else if(p.held){video.pause()}
  else if(video.paused&&!video.ended&&$('resume').hidden)start()
  rev=p.rev
  }
@@ -152,7 +157,7 @@ async function poll(){
  modal(e.message==='409'?'Room is full':'Private room',e.message==='409'?'The partner seat is taken. Close the other tab and retry in a few seconds.':'Open your full invite link, or ask for a fresh one.',[['Retry',()=>location.reload()]])
  }else $('sync').textContent='Reconnecting…'
  }
- if(!fatal)setTimeout(poll,500)
+ if(!fatal)setTimeout(poll,room?.play.running?275:500)
 }
 poll()
 

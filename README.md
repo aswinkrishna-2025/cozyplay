@@ -1,10 +1,12 @@
 # Cozyplay
 
-[Open Cozyplay](https://aswinkrishna-2025.github.io/cozyplay/) in Chrome or Edge. Choose a compatible MP4 (H.264 + AAC recommended), click **Invite partner**, and send the copied link privately. Your partner should open the full invite in a regular browser and tap to start if prompted. Either person can play, pause, or seek.
+[Open Cozyplay](https://aswinkrishna-2025.github.io/cozyplay/) in Chrome or Edge. Click **Choose video** to select any video file, click **Invite partner**, and send the copied link privately. Your partner should open the full invite in a regular browser and tap to start if prompted. Either person can play, pause, or seek.
+
+Both browsers must support the video and audio codecs. MP4 with H.264 and AAC or WebM with VP9 and Opus are good choices. If prompted, tap to start with sound. Playback waits for both players during buffering.
 
 Keep the host tab open and the PC awake. Reloading the host page creates a new room. Use **••• → End room** to stop sharing. Share only movies you have permission to share. Anyone with the invitation can join an available seat and save the original video bytes.
 
-The public GitHub Pages site uses PeerJS signaling and Google STUN to establish a WebRTC data channel. The two browsers exchange the original MP4 in chunks, playback updates and chat. GitHub does not store your selected movie or chat. The two peers may learn each other's network addresses. The guest needs service workers enabled. Some firewalls, mobile networks or strict NAT setups prevent direct connections. Playback quality depends on the host upload and guest download speed.
+The public GitHub Pages site uses PeerJS signaling and Google STUN to establish a WebRTC data channel. The two browsers exchange the original video with its audio in chunks, playback updates and chat. GitHub does not store your selected movie or chat. The two peers may learn each other's network addresses. The guest needs service workers enabled. Some firewalls, mobile networks or strict NAT setups prevent direct connections. Playback quality depends on the host upload and guest download speed.
 
 ## Optional Windows server fallback
 
@@ -14,7 +16,7 @@ A private two-person movie room hosted on your Windows PC. Requires Node.js 22 o
 
 1. On the host PC, install [Tailscale for Windows](https://tailscale.com/download/windows) and sign in. Only the host needs this. Use a machine without an existing Tailscale Serve or Funnel site on port 443.
 2. Double-click **Start Online.cmd**. Follow any Funnel approval link shown in the terminal. If the command exits after approval, run it again. Wait for **Online invite ready**.
-3. In the host browser, click **Choose MP4**. Allow time and free disk space for one temporary copy. Use an H.264 video with AAC audio for compatibility. The file limit is 50 GiB.
+3. In the host browser, click **Choose video**. Allow time and free disk space for one temporary copy. Use an H.264 video with AAC audio for compatibility. The file limit is 50 GiB.
 4. Click **Invite partner** and send the copied link privately. Keep the address in your own browser private. Your partner opens the invite in a browser and taps to join playback if prompted.
 5. Keep the terminal open and the PC awake. Either person can pause, play or seek. The other player follows after a short network delay. If video stalls, pause together to allow buffering.
 6. Use **••• → End room** to remove the temporary movie, clear chat and invalidate the invite. Press Ctrl+C in the terminal to stop the server and foreground Funnel. A forced shutdown may leave a temporary copy in the Windows temp directory under a cozy- folder.

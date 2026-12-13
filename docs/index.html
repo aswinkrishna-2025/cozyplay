@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cozyplay · Movie night</title><link rel="stylesheet" href="style.css"><script defer src="scene.js"></script><!-- peer --><script defer src="peerjs.min.js"></script><script defer src="room.js"></script><!-- end peer --><script defer src="app.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cozyplay · Movie night</title><link rel="stylesheet" href="style.css"><script defer src="scene.js"></script><script defer src="clock.js?v=2"></script><!-- peer --><script defer src="peerjs.min.js"></script><script defer src="room.js?v=2"></script><!-- end peer --><script defer src="app.js?v=2"></script></head>
 <body>
 <header><div class="wrap"><b class="brand"><svg viewBox="0 0 36 32"><path fill="currentColor" d="M4 4H8V1H15V4H21V1H28V4H32V8H36V16H32V20H28V24H24V28H20V32H16V28H12V24H8V20H4V16H0V8H4Z"/><path fill="#201627" d="M14 8L25 14L14 21Z"/></svg>Cozyplay</b><span class="grow"></span><button id="about" data-i="help" title="How to watch together" aria-label="Help"></button><span class="sep"></span><div class="person"><canvas width="16" height="16" class="avatar"></canvas>You</div></div></header>
 <main class="wrap">
@@ -9,9 +9,9 @@
 <div id="screen">
 <canvas id="scene" width="512" height="288"></canvas>
 <video playsinline preload="auto" hidden></video>
-<div id="intro"><h2>Just the two of us</h2><p id="hint">Choose a movie to watch together.</p><button id="choose" class="primary" data-i="folder" hidden>Choose MP4</button></div>
+<div id="intro"><h2>Just the two of us</h2><p id="hint">Choose a movie to watch together.</p><button id="choose" class="primary" data-i="folder" hidden>Choose video</button></div>
 <div id="fx"></div>
-<button id="resume" class="primary" hidden>Tap to join playback</button>
+<button id="resume" class="primary" hidden>Tap to watch with sound</button>
 <div id="controls">
 <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
 <div class="row"><button id="play" data-i="play" aria-label="Play"></button><button id="mute" data-i="volume" aria-label="Mute"></button><input id="volume" type="range" min="0" max="1" step=".01" value="1" aria-label="Volume"><span id="time">0:00 <em>/</em> 0:00</span><span class="grow"></span><button id="full" data-i="full" title="Fullscreen" aria-label="Fullscreen"></button></div>
@@ -24,7 +24,7 @@
 <form><input id="message" autocomplete="off" placeholder="Write a message…" maxlength="400" aria-label="Message"><button data-i="send" aria-label="Send"></button></form></aside>
 </div>
 </main>
-<input type="file" accept=".mp4,video/mp4" hidden id="file">
+<input type="file" accept="video/*,.mp4,.m4v,.webm,.mkv,.mov,.avi,.wmv,.flv,.mpg,.mpeg,.ogv,.ogg,.3gp,.3g2,.ts,.m2ts,.mts,.vob,.divx,.asf,.mxf,.f4v,.hevc,.h264,.m2v,.rm,.rmvb,.mka,.mpe,.qt,.av1" hidden id="file">
 <dialog><button id="close" data-i="close" aria-label="Close"></button><h3></h3><p id="detail"></p><input readonly hidden id="url"><div id="actions"></div></dialog>
 <div id="toast" hidden role="status"></div>
 </body></html>

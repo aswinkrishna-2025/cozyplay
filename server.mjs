@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync,createReadStream,createWriteStream,readFileSync} from
 import {tmpdir,networkInterfaces} from 'node:os'
 import {join} from 'node:path'
 import {pipeline} from 'node:stream/promises'
-import {Transform} from 'node:stream'
+import './docs/clock.js'
 import {spawn} from 'node:child_process'
 const key=()=>randomBytes(24).toString('hex')
 const host=key(),port=Number(process.env.PORT||4173)
@@ -12,8 +12,7 @@ const online=process.argv.includes('--online')
 const ip=Object.values(networkInterfaces()).flat().find(i=>i.family==='IPv4'&&!i.internal&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(i.address))?.address
 let base=process.env.PUBLIC_URL||(online?'':ip?'http://'+ip+':'+port:'')
 let guest=key(),seat='',last={host:0,guest:0},movie=null,chat=[],seq=0,busy=false
-let play={at:0,running:false,since:0,rev:0}
-const position=()=>play.at+(play.running?(Date.now()-play.since)/1000:0)
+const clock=roomClock()
 const dir=mkdtempSync(join(tmpdir(),'cozy-'))
 const streams=new Map()
 function erase(id){
@@ -21,8 +20,8 @@ function erase(id){
  for(const [response,film] of streams)if(film===id)response.destroy()
  rmSync(join(dir,id),{force:true})
 }
-const stop=()=>{play={at:0,running:false,since:Date.now(),rev:play.rev+1}}
-const files={'/':'index.html','/style.css':'style.css','/scene.js':'scene.js','/app.js':'app.js'}
+const stop=()=>clock.set(0,false)
+const files={'/clock.js':'clock.js','/':'index.html','/style.css':'style.css','/scene.js':'scene.js','/app.js':'app.js'}
 const server=http.createServer(async(req,res)=>{
  const path=req.url.split('?')[0]
  res.setHeader('Cache-Control','private, no-store, no-transform')
@@ -39,7 +38,7 @@ const server=http.createServer(async(req,res)=>{
  const {size,id}=movie
  let start=0,end=size-1
  const range=req.headers.range
- const h={'Content-Type':'video/mp4','Accept-Ranges':'bytes'}
+ const h={'Content-Type':movie.type,'X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes'}
  if(range){
  const m=/^bytes=(\d*)-(\d*)$/.exec(range)
  if(!m||(!m[1]&&!m[2]))return send(416)
@@ -69,14 +68,10 @@ const server=http.createServer(async(req,res)=>{
  const name=decodeURIComponent(req.headers['x-name']||'Movie').slice(0,200)
  busy=true
  try{
- let prefix=Buffer.alloc(0)
- await pipeline(req,new Transform({transform(chunk,enc,done){
- if(prefix.length<12){prefix=Buffer.concat([prefix,chunk.subarray(0,12)])
- if(prefix.length>=12&&prefix.toString('ascii',4,8)!=='ftyp')return done(Error('MP4 expected'))}
- done(null,chunk)
- }}),createWriteStream(join(dir,id)))
- if(prefix.length<12)throw Error()
- erase(movie?.id);movie={id,size,name};stop();return send(200)
+ const type=req.headers['content-type']||''
+ if(!/^video\/[a-z0-9.+-]+$/i.test(type))return send(415)
+ await pipeline(req,createWriteStream(join(dir,id)))
+ erase(movie?.id);movie={id,size,name,type};stop();return send(200)
  }catch{erase(id);return send(422)}finally{busy=false}
  }
  req.setEncoding('utf8');let raw=''
@@ -84,13 +79,15 @@ const server=http.createServer(async(req,res)=>{
  const d=JSON.parse(raw||'{}')
  if(role==='guest'&&(guest!==token||client!==seat))return send(403)
  if(path==='/control'&&movie&&d.id===movie.id&&Number.isFinite(d.at)&&d.at>=0){
- play={at:d.at,running:!!d.running,since:Date.now(),rev:play.rev+1}
+ clock.set(d.at,!!d.running)
  }else if(path==='/chat'&&typeof d.text==='string'&&d.text.trim()){
  chat.push({id:++seq,role,text:d.text.trim().slice(0,400),reaction:!!d.reaction});chat=chat.slice(-80)
  }else if(path==='/end'&&role==='host'&&!busy){
  erase(movie?.id);movie=null;stop();chat=[];guest=key();last.guest=0;seat=''
  }else if(path!=='/state')return send(400)
- send(200,{role,movie,chat,play:{...play,at:position()},other:Date.now()-last[role==='host'?'guest':'host']<12000,invite:role==='host'&&base?base+'/#'+guest:''})
+ const other=Date.now()-last[role==='host'?'guest':'host']<12000
+ const play=clock.state(role,path==='/state'&&movie?.id===d.id?d:null,other)
+ send(200,{role,movie,chat,play,other,invite:role==='host'&&base?base+'/#'+guest:''})
  }catch{if(!res.headersSent&&!res.destroyed)send(400)}
 })
 let tunnel

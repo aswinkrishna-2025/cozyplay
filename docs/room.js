@@ -7,19 +7,19 @@ window.direct=(()=>{
  const invite=()=>host&&peer.open?location.href.split('#')[0]+'#'+peer.id+'.'+secret:''
  let partner,file,url,movie=null,seq=0,closed='',serial=0
  const chat=[],pending=new Map()
- let play={at:0,running:false,rev:0}
+ const clock=roomClock()
  const send=(c,data)=>c.send(JSON.stringify(data))
  const parse=data=>{try{return JSON.parse(data)}catch{return null}}
- function select(f){
+ function select(f,type){
   if(!host)return
   if(url)URL.revokeObjectURL(url)
-  file=f;url=URL.createObjectURL(f)
-  movie={id:crypto.randomUUID(),name:f.name.slice(0,200),size:f.size}
-  play={at:0,running:false,rev:play.rev+1}
+  file=f;url=URL.createObjectURL(f.slice(0,f.size,type))
+  movie={id:crypto.randomUUID(),name:f.name.slice(0,200),size:f.size,type}
+  clock.set(0,false)
  }
  function act(path,data,role){
   if(path==='control'&&movie&&movie.id===data.id&&Number.isFinite(data.at)&&data.at>=0){
-   play={at:data.at,running:!!data.running,since:performance.now(),rev:play.rev+1}
+   clock.set(data.at,!!data.running)
   }else if(path==='chat'&&typeof data.text==='string'){
    chat.push({id:++seq,role,text:data.text.slice(0,400),reaction:!!data.reaction})
    if(chat.length>80)chat.shift()
@@ -27,8 +27,8 @@ window.direct=(()=>{
    if(partner?.open)send(partner,{error:'403'})
    peer.destroy()
   }
-  const at=play.at+(play.running?(performance.now()-play.since)/1000:0)
-  return {role,movie,play:{...play,at},chat,other:!!partner?.open,invite:role==='host'?invite():''}
+  const play=clock.state(role,path==='state'&&movie?.id===data.id?data:null,!!partner?.open)
+  return {role,movie,play,chat:chat.filter(m=>m.id>(data?.lastId||0)),other:!!partner?.open,invite:role==='host'?invite():''}
  }
  // Split each file slice into small reliable WebRTC messages.
  async function serve(c,msg){
@@ -130,5 +130,5 @@ window.direct=(()=>{
   return state
  }
  window.addEventListener('pagehide',()=>peer.destroy())
- return {api,select,invite,source:m=>host?url:'./media/'+m.id+'/'+m.size+'.mp4'}
+ return {api,select,invite,source:m=>host?url:'./media/'+m.id+'/'+m.size+'.'+m.type.slice(6)}
 })()
