@@ -11,3 +11,8 @@ mobile.png
 themes.png
 themes-mobile.png
 honey.png
+
+build/
+dist/
+*.keystore
+*.jks

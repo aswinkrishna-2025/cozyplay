@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+<Product Id="{4DEBC955-1EFD-44CF-99C3-2C66C3ABF1EE}" Name="Cozyplay" Manufacturer="Cozyplay" Language="1033" Version="1.0.0" UpgradeCode="{2130B743-02F2-491E-A004-5DA7B036D49A}">
+ <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64"/>
+ <MajorUpgrade DowngradeErrorMessage="A newer version of Cozyplay is already installed."/>
+ <MediaTemplate EmbedCab="yes"/>
+ <Icon Id="Heart.ico" SourceFile="packaging\windows\Cozyplay.ico"/>
+ <Property Id="ARPPRODUCTICON" Value="Heart.ico"/>
+ <Property Id="ARPURLINFOABOUT" Value="https://aswinkrishna-2025.github.io/cozyplay/"/>
+ <Directory Id="TARGETDIR" Name="SourceDir">
+  <Directory Id="LocalAppDataFolder"><Directory Id="Programs" Name="Programs">
+   <Directory Id="INSTALLDIR" Name="Cozyplay">
+    <Component Id="AppFiles" Guid="{ABC67428-9477-4AB3-9216-02998F5956CC}" Win64="yes">
+     <RegistryValue Root="HKCU" Key="Software\Cozyplay" Name="InstallFolder" Type="string" Value="[INSTALLDIR]" KeyPath="yes"/>
+     <File Id="App" Source="build\win\Cozyplay.exe"/>
+     <File Source="build\win\WebView2Loader.dll"/>
+     <File Source="build\win\Microsoft.Web.WebView2.Core.dll"/>
+     <File Source="build\win\Microsoft.Web.WebView2.WinForms.dll"/>
+     <File Source="build\win\LICENSE.txt"/>
+     <File Source="build\win\NOTICE.txt"/>
+     <Shortcut Id="Desktop" Directory="DesktopFolder" Name="Cozyplay" Target="[#App]" WorkingDirectory="INSTALLDIR" Icon="Heart.ico"/>
+     <Shortcut Id="Start" Directory="AppMenu" Name="Cozyplay" Target="[#App]" WorkingDirectory="INSTALLDIR" Icon="Heart.ico"/>
+     <Shortcut Id="Remove" Directory="AppMenu" Name="Uninstall Cozyplay" Target="[SystemFolder]msiexec.exe" Arguments="/x [ProductCode]"/>
+     <RemoveFolder Id="CleanMenu" Directory="AppMenu" On="uninstall"/>
+     <RemoveFolder Id="CleanFolder" Directory="INSTALLDIR" On="uninstall"/>
+    </Component>
+   </Directory>
+  </Directory></Directory>
+  <Directory Id="DesktopFolder"/>
+  <Directory Id="ProgramMenuFolder"><Directory Id="AppMenu" Name="Cozyplay"/></Directory>
+ </Directory>
+ <Feature Id="Complete" Title="Cozyplay" Level="1"><ComponentRef Id="AppFiles"/></Feature>
+ <UIRef Id="WixUI_Minimal"/>
+ <WixVariable Id="WixUILicenseRtf" Value="packaging\windows\Welcome.rtf"/>
+</Product>
+</Wix>

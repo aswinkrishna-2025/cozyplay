@@ -6,6 +6,14 @@ For Smooth, the host browser must be able to play and capture the movie. For Ori
 
 Keep the host tab open and the PC awake. Reloading the host page creates a new room. Use **••• → End room** to stop sharing. Share only movies you have permission to share. Anyone with the invitation can join an available seat and save the original video bytes.
 
+## Windows and Android apps
+
+Open the Windows x64 MSI to install Cozyplay for the current account. Launch Cozyplay from Start or the desktop. Remove it from Settings > Apps > Installed apps or use **Uninstall Cozyplay** in Start. The desktop app needs the Microsoft Edge WebView2 Runtime.
+
+Install the signed APK on Android 8 or later. Open Cozyplay, tap **Join room** and paste your full invite. You can also share an invite as text to Cozyplay from another app. Keep Android System WebView updated.
+
+Both apps use the live HTTPS site and require an internet connection. A video stays on the host device. Closing the host window ends the session. The website is also installable from supporting browsers.
+
 ## Guest playback and connection
 
 Use Chrome or Edge on the host computer. The guest defaults to **Smooth** if the host supports video capture. The host sends the movie player's video and audio as an adaptive WebRTC stream, targeting up to 720p at 30 fps and 2.4 Mbps video. The browser may negotiate other settings. No screen, microphone or camera access is required. Keep the host tab visible. The guest can tap the signal bars to choose **Original** for full file quality. Original needs a service worker and enough upload capacity for the source bitrate.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cozyplay · Date night</title><link rel="stylesheet" href="style.css?v=8"><script defer src="scene.js?v=8"></script><script defer src="clock.js?v=8"></script><!-- peer --><script defer src="peerjs.min.js"></script><script defer src="room.js?v=8"></script><!-- end peer --><script defer src="app.js?v=8"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cozyplay · Date night</title><link rel="stylesheet" href="style.css?v=9"><script defer src="scene.js?v=9"></script><script defer src="clock.js?v=9"></script><!-- peer --><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#14121c"><script defer src="peerjs.min.js"></script><script defer src="room.js?v=9"></script><!-- end peer --><script defer src="app.js?v=9"></script></head>
 <body>
 <header><div class="wrap"><b class="brand"><svg viewBox="0 0 36 32"><path fill="currentColor" d="M4 4H8V1H15V4H21V1H28V4H32V8H36V16H32V20H28V24H24V28H20V32H16V28H12V24H8V20H4V16H0V8H4Z"/><path fill="#201627" d="M14 8L25 14L14 21Z"/></svg>Cozyplay</b><span class="grow"></span><button id="themes" data-i="palette" aria-haspopup="dialog">Themes</button><button id="about" data-i="help" title="How to watch together" aria-label="Help"></button><span class="sep"></span><div class="person"><canvas width="16" height="16" class="avatar"></canvas>You</div></div></header>
 <main class="wrap">
@@ -9,7 +9,7 @@
 <div id="screen">
 <canvas id="scene" width="512" height="288"></canvas>
 <video playsinline preload="auto" hidden></video>
-<div id="intro"><h2>Just the two of us</h2><p id="hint">You pick the movie. I’ll bring the popcorn.</p><button id="choose" class="primary" data-i="folder" hidden>Choose video</button></div>
+<div id="intro"><h2>Just the two of us</h2><p id="hint">You pick the movie. I’ll bring the popcorn.</p><div class="pickRow"><button id="choose" class="primary" data-i="folder" hidden>Choose video</button><button id="join" hidden>Join room</button></div></div>
 <div id="fx"></div>
 <div id="network" hidden>
 <button id="signal" aria-label="Connection details" aria-expanded="false"><span id="bars"><i></i><i></i><i></i><i></i></span><span id="quality">Connecting</span></button>
@@ -38,6 +38,6 @@
 </div>
 </main>
 <input type="file" accept="video/*,.mp4,.m4v,.webm,.mkv,.mov,.avi,.wmv,.flv,.mpg,.mpeg,.ogv,.ogg,.3gp,.3g2,.ts,.m2ts,.mts,.vob,.divx,.asf,.mxf,.f4v,.hevc,.h264,.m2v,.rm,.rmvb,.mka,.mpe,.qt,.av1" hidden id="file">
-<dialog><button id="close" data-i="close" aria-label="Close"></button><h3></h3><p id="detail"></p><input readonly hidden id="url"><div id="actions"></div></dialog>
+<dialog><button id="close" data-i="close" aria-label="Close"></button><h3></h3><p id="detail"></p><input readonly hidden id="url"><input type="url" id="joinLink" placeholder="Paste your invite link" aria-label="Invite link" hidden autocomplete="off"><div id="actions"></div></dialog>
 <div id="toast" hidden role="status"></div>
 </body></html>

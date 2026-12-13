@@ -22,6 +22,7 @@ let token=location.hash.slice(1),client=localStorage.client||=Array.from(crypto.
 let room,rev=-1,pending=0,drag=false,uploading=false,lastId=0,first=true,fatal=false,timer,hide,failed=false
 function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3000)}
 function modal(title,text,buttons=[],url=''){
+ $('joinLink').hidden=true
  dialog.classList.remove('themePicker')
  document.querySelector('h3').textContent=title;$('detail').textContent=text
  $('url').hidden=!url;$('url').value=url;$('actions').replaceChildren()
@@ -29,6 +30,26 @@ function modal(title,text,buttons=[],url=''){
  dialog.showModal()
 }
 $('close').onclick=()=>dialog.close()
+if(window.direct){
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('./stream.js').catch(()=>{})
+ $('join').hidden=!!location.hash
+ $('join').onclick=()=>{
+  function enter(){
+   try{
+    const link=new URL($('joinLink').value.trim())
+    const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
+    if(link.origin!==location.origin||link.pathname!==location.pathname||
+       !new RegExp('^#'+uuid+'[.]'+uuid+'$','i').test(link.hash))throw Error()
+    history.replaceState(null,"",location.pathname+link.hash)
+    location.reload()
+   }catch{$('detail').textContent='Paste the full Cozyplay invite link, including everything after #.'}
+  }
+  modal('Join your partner','Paste the private link your partner sent you. Joining leaves this room.',[['Join room',enter]])
+  $('joinLink').hidden=false;$('joinLink').value=''
+  $('joinLink').onkeydown=e=>{if(e.key==='Enter')enter()}
+  $('joinLink').focus()
+ }
+}
 const themeNames=['Rose Sunset','Moonlit Kiss','Aurora Lake','Honey Glow','First Snow','Cherry Bloom']
 let currentTheme=0,savingTheme=false
 function applyTheme(id){
