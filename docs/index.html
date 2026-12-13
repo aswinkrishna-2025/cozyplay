@@ -1,52 +1,81 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cozyplay · Date night</title><link rel="stylesheet" href="style.css?v=10"><script defer src="scene.js?v=9"></script><script defer src="clock.js?v=9"></script><!-- peer --><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#14121c"><script defer src="peerjs.min.js"></script><script defer src="room.js?v=9"></script><!-- end peer --><script defer src="app.js?v=10"></script></head>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cozyplay · Watch movies together</title>
+<meta name="description" content="A movie room for two. Watch a video from your device in sync, chat and send reactions. Download Cozyplay for Android or Windows, or watch in your browser.">
+<meta name="theme-color" content="#100e1c">
+<meta name="referrer" content="no-referrer">
+<script>
+// Existing clients and private invitations should go straight to the player.
+if (/^#[a-f0-9-]{36}\.[a-f0-9-]{36}$/i.test(location.hash)) {
+ location.replace('watch.html'+location.hash)
+} else if (window.chrome?.webview || /; wv\)/.test(navigator.userAgent) || matchMedia('(display-mode: standalone)').matches) {
+ location.replace('watch.html')
+}
+</script>
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="home.css">
+<script defer src="scene.js?v=11"></script>
+<script defer src="home.js"></script>
+</head>
 <body>
-<header><div class="wrap"><b class="brand"><svg viewBox="0 0 36 32"><path fill="currentColor" d="M4 4H8V1H15V4H21V1H28V4H32V8H36V16H32V20H28V24H24V28H20V32H16V28H12V24H8V20H4V16H0V8H4Z"/><path fill="#201627" d="M14 8L25 14L14 21Z"/></svg>Cozyplay</b><span class="grow"></span><button id="themes" data-i="palette" aria-haspopup="dialog">Themes</button><button id="about" data-i="help" title="How to watch together" aria-label="Help"></button><span class="sep"></span><div class="person"><canvas width="16" height="16" class="avatar"></canvas>You</div></div></header>
-<main class="wrap">
-<div class="heading"><h1>Date night</h1><span class="badge" data-i="lock">Private room</span><span class="grow"></span><button id="invite" class="primary" data-i="link" hidden>Invite partner</button></div>
-<div class="grid">
-<section>
-<div id="screen">
-<canvas id="scene" width="512" height="288"></canvas>
-<video playsinline preload="auto" hidden></video>
-<div id="intro"><h2>Just the two of us</h2><p id="hint">You pick the movie. I’ll bring the popcorn.</p><div class="pickRow"><button id="choose" class="primary" data-i="folder" hidden>Choose video</button><button id="join" hidden>Join room</button></div></div>
-<div id="fx"></div>
-<div id="network" hidden>
-<button id="signal" aria-label="Connection details" aria-expanded="false"><span id="bars"><i></i><i></i><i></i><i></i></span><span id="quality">Connecting</span></button>
-<div id="netPanel" hidden><strong id="netTitle">Connection</strong><small id="stats"></small>
-<div id="modes" hidden><button id="smooth">Smooth</button><button id="original">Original</button></div>
-<small id="netHint"></small></div></div>
-<div id="floating" aria-live="polite"></div>
-<form id="reply" hidden>
- <button type="button" id="cancelReply" data-i="close" aria-label="Close reply"></button>
- <input id="quickText" maxlength="400" placeholder="Reply…" aria-label="Reply while watching" autocomplete="off" enterkeyhint="send">
- <button data-i="send" aria-label="Send reply"></button>
-</form>
-<button id="resume" class="primary" hidden>Tap to watch with sound</button>
-<div id="controls">
-<input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
-<div class="row"><button id="play" data-i="play" aria-label="Play"></button><button id="mute" data-i="volume" aria-label="Mute"></button><input id="volume" type="range" min="0" max="1" step=".01" value="1" aria-label="Volume"><span id="time">0:00 <em>/</em> 0:00</span><span class="grow"></span><button id="cinemaThemes" data-i="palette" aria-label="Themes" title="Themes" aria-haspopup="dialog"></button><button id="compose" data-i="chat" aria-label="Message partner" title="Message partner"></button><button id="heart" data-i="heart" aria-label="Send a heart" title="Send a heart"></button><button id="exitWide" hidden data-i="close" aria-label="Return to room" title="Return to room"></button><button id="full" data-i="full" title="Fullscreen" aria-label="Fullscreen"></button></div>
-</div></div>
-<div class="under"><div class="people"><canvas width="16" height="16" class="avatar"></canvas><canvas width="16" height="16" id="partner"></canvas></div><div><strong id="presence">Waiting for partner</strong><small id="sync">Connecting…</small></div><span class="grow"></span><button id="more" data-i="more" aria-label="Room options" hidden></button></div>
+<header><div class="wrap top">
+<a class="brand" href="./"><svg viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M4 4H8V1H15V4H21V1H28V4H32V8H36V16H32V20H28V24H24V28H20V32H16V28H12V24H8V20H4V16H0V8H4Z"/><path fill="#201627" d="M14 8L25 14L14 21Z"/></svg>Cozyplay</a>
+<nav aria-label="Main"><a href="#downloads">Downloads</a><a href="#tutorial">How to watch</a><a href="#faq">FAQ</a></nav>
+<a class="launch" href="watch.html">Open web app <span aria-hidden="true">↗</span></a>
+</div></header>
+<main>
+<section class="hero">
+<div class="art"><canvas id="scene" width="512" height="288" role="img" aria-label="Two cats watching the sunset over a mountain lake"></canvas></div>
+<div class="wrap heroInner">
+<div class="copy">
+<h1>Two screens.<br><em>One movie night.</em></h1>
+<p>Cozyplay lets you watch a movie from your device in sync with your favorite person. Share a private link, chat and send little hearts while you watch.</p>
 <nav id="downloads" aria-label="Download Cozyplay">
-<strong>Get the app</strong>
+
 <a href="https://github.com/aswinkrishna-2025/cozyplay/releases/download/v1.0.0/Cozyplay-Android.apk" rel="noreferrer" aria-label="Download Cozyplay for Android, APK" title="Android 8 or later">
 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 8.6 4.5 5a.65.65 0 0 1 1.1-.7L7.8 8a12 12 0 0 1 8.4 0l2.2-3.7a.65.65 0 1 1 1.1.7l-2.1 3.6A11 11 0 0 1 23 18H1a11 11 0 0 1 5.6-9.4ZM7 15a1.2 1.2 0 1 0 0-2.4A1.2 1.2 0 1 0 7 15Zm10 0a1.2 1.2 0 1 0 0-2.4A1.2 1.2 0 1 0 17 15Z" fill-rule="evenodd"/></svg>
-<span>Android <small>APK · 8+</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<span>Android <small>APK · Android 8+</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
 <a href="https://github.com/aswinkrishna-2025/cozyplay/releases/download/v1.0.0/Cozyplay-Setup-x64.msi" rel="noreferrer" aria-label="Download Cozyplay for Windows, 64-bit MSI" title="64-bit Windows · Unsigned installer">
 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3h9v9H2zm11 0h9v9h-9zM2 14h9v8H2zm11 0h9v8h-9z"/></svg>
-<span>Windows <small>MSI · x64</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<span>Windows <small>MSI · 64-bit</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
 </nav>
-</section>
-<aside><div class="chathead" data-i="chat">Our chat<span class="grow"></span><span id="count" data-i="users">1/2</span></div>
-<div id="history" aria-live="polite"><div id="empty"><canvas width="32" height="28" id="letter"></canvas><strong>First note’s yours</strong><small>Send a little love before the movie.</small></div></div>
-<div id="tray" hidden><div class="trayhead"><strong id="trayTitle"></strong><button id="dismiss" data-i="close" aria-label="Close picker"></button></div><div id="choices"></div></div>
-<div class="together"><button id="notes" data-i="letter" aria-controls="tray" aria-expanded="false">Love notes</button><button id="hug" data-i="heart">Send a hug</button></div>
-<div id="react"><button id="expand" title="More reactions" aria-label="More reactions" aria-expanded="false" aria-controls="tray" data-i="plus"></button></div>
-<form id="chatForm"><input id="message" autocomplete="off" placeholder="Say something sweet…" maxlength="400" aria-label="Message"><button data-i="send" aria-label="Send"></button></form></aside>
+<div class="fine">Free download <b>·</b> No account needed <b>·</b> <a href="#tutorial">See how it works ↓</a></div>
 </div>
+<div class="preview" aria-label="Preview room themes"><button id="prev" aria-label="Previous theme">‹</button><span id="theme" aria-live="polite">Rose Sunset</span><button id="next" aria-label="Next theme">›</button></div>
+</div>
+</section>
+<section class="wrap guide" id="tutorial">
+<div class="label">How to watch</div><h2>Your first movie date</h2>
+<p class="intro">Only one of you needs the movie file. Both of you need an internet connection.</p>
+<ol>
+<li>
+<svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#ad557d" d="M4 6h16v4h22v24H4z"/><path fill="#ff9ab5" d="M4 14h40v5h-2v8h-2v8H4z"/><path fill="#ffe2c8" d="M19 17h4v2h4v2h4v4h-4v2h-4v2h-4z"/><path fill="#ffd5a0" d="M33 0h2v4h4v2h-4v4h-2V6h-4V4h4z"/></svg>
+<h3>1. Pick a movie</h3><p>Open the app or <a href="watch.html">start in your browser</a>. Select <strong>Choose video</strong> and pick a file on your device. For smoother streaming, host from Chrome or Edge on a computer.</p>
+</li>
+<li>
+<svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#b69bec" d="M4 10h40v26H4z"/><path fill="#eddcff" d="M4 10h40v4h-6v4h-6v4h-6v4h-4v-4h-6v-4h-6v-4H4z"/><path fill="#ff719e" d="M16 3h6v3h4V3h6v3h3v6h-3v3h-4v3h-3v3h-2v-3h-3v-3h-4v-3h-3V6h3z"/></svg>
+<h3>2. Invite your partner</h3><p>Select <strong>Invite partner</strong>, then <strong>Copy link</strong>. Send it privately. Your partner can open the link directly or paste it into <strong>Join room</strong> in the app.</p>
+</li>
+<li>
+<svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#ffbf83" d="M4 5h40v26H26v4h8v3H14v-3h8v-4H4z"/><path fill="#382544" d="M7 8h34v20H7z"/><path fill="#ff8eb5" d="M15 12h7v3h4v-3h7v7h-3v3h-4v3h-4v-3h-4v-3h-3z"/></svg>
+<h3>3. Start watching</h3><p>Once you see <strong>2/2</strong>, the host presses play. Your partner taps for sound if prompted. The host controls playback, and each of you controls your own volume.</p>
+</li>
+</ol>
+</section>
+<section class="wrap questions" id="faq">
+<div><div class="label">FAQ</div><h2>Before you press play</h2></div>
+<div class="answers">
+<details><summary>How do I install Cozyplay?</summary><p>On Android 8 or later, <a href="#downloads">download the APK</a> and open the file. On 64-bit Windows, download the MSI and run the installer. The MSI is unsigned, so Windows may show an unknown publisher warning. You can also <a href="watch.html">watch in your browser</a>.</p></details>
+<details><summary>Where does the movie come from?</summary><p>Cozyplay plays a video you already have permission to share. It streams from the host’s device to the guest. There’s no movie catalog. Keep the host window open and the device awake.</p></details>
+<details><summary>What if the movie keeps buffering?</summary><p>Tap the signal bars in the player. On supported devices, your partner can choose <strong>Smooth</strong> to adapt quality to the connection. <strong>Original</strong> sends the file at full quality and needs more bandwidth. If you can’t connect, try another network.</p></details>
+<details><summary>Can we chat and change the theme?</summary><p>Yes. Use the chat icon to send a message or tap an incoming message to reply. You can both send hugs, reactions and love notes. Choose <strong>Themes</strong> to change the room for both of you.</p></details>
+<details><summary>Who can join our room?</summary><p>Anyone with the invite can take the open guest seat and may be able to save the movie. Share it only with your partner. To expire the invite, the host can open the three-dot menu and select <strong>End room</strong>.</p></details>
+</div>
+</section>
 </main>
-<input type="file" accept="video/*,.mp4,.m4v,.webm,.mkv,.mov,.avi,.wmv,.flv,.mpg,.mpeg,.ogv,.ogg,.3gp,.3g2,.ts,.m2ts,.mts,.vob,.divx,.asf,.mxf,.f4v,.hevc,.h264,.m2v,.rm,.rmvb,.mka,.mpe,.qt,.av1" hidden id="file">
-<dialog><button id="close" data-i="close" aria-label="Close"></button><h3></h3><p id="detail"></p><input readonly hidden id="url"><input type="url" id="joinLink" placeholder="Paste your invite link" aria-label="Invite link" hidden autocomplete="off"><div id="actions"></div></dialog>
-<div id="toast" hidden role="status"></div>
+<footer><div class="wrap"><span>Cozyplay <b>♥</b></span><a href="#downloads">Downloads</a><a href="#tutorial">Tutorial</a><a href="watch.html">Open web app ↗</a></div></footer>
 </body></html>

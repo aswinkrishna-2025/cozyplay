@@ -21,7 +21,7 @@ function erase(id){
  rmSync(join(dir,id),{force:true})
 }
 const stop=()=>clock.set(0,false)
-const files={'/clock.js':'clock.js','/':'index.html','/style.css':'style.css','/scene.js':'scene.js','/app.js':'app.js'}
+const files={'/clock.js':'clock.js','/':'watch.html','/style.css':'style.css','/scene.js':'scene.js','/app.js':'app.js'}
 const server=http.createServer(async(req,res)=>{
  const path=req.url.split('?')[0]
  res.setHeader('Cache-Control','private, no-store, no-transform')

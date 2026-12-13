@@ -192,6 +192,7 @@ window.roomScenes=ramps.map((ramp,id)=>{
  heart(354,163,1.5)
  return art
 })
+if(!get('partner'))return
 function avatar(el,fur){
  c=el.getContext('2d');c.clearRect(0,0,16,16)
  for(let i=0;i<3;i++){box(2,3+i,i+1,1,fur);box(13-i,3+i,i+1,1,fur)}

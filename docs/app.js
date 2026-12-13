@@ -1,6 +1,4 @@
 const $=id=>document.getElementById(id), video=document.querySelector('video'),dialog=document.querySelector('dialog')
-// The installed clients only allow navigation within the Cozyplay origin.
-if(window.chrome?.webview||/; wv\)/.test(navigator.userAgent))$('downloads').hidden=true
 const icons={
  palette:'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3.5S13 14 15 14h3c6 0 3-11-6-11ZM7 12h.2M9 8h.2M13 7h.2M17 10h.2',
  heart:'M12 21 3 12C-3 4 7 0 12 7 17 0 27 4 21 12Z',
@@ -40,7 +38,7 @@ if(window.direct){
    try{
     const link=new URL($('joinLink').value.trim())
     const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
-    if(link.origin!==location.origin||link.pathname!==location.pathname||
+    if(link.origin!==location.origin||![location.pathname,new URL("./",location.href).pathname].includes(link.pathname)||
        !new RegExp('^#'+uuid+'[.]'+uuid+'$','i').test(link.hash))throw Error()
     history.replaceState(null,"",location.pathname+link.hash)
     location.reload()

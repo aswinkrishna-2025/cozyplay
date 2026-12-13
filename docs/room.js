@@ -4,7 +4,7 @@ window.direct=(()=>{
  const [target,pass]=location.hash.slice(1).split('.')
  const host=!target, secret=crypto.randomUUID()
  const peer=new Peer(crypto.randomUUID(),{config:{iceServers:[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]}})
- const invite=()=>host&&peer.open?location.href.split('#')[0]+'#'+peer.id+'.'+secret:''
+ const invite=()=>host&&peer.open?new URL('./',location.href).href+'#'+peer.id+'.'+secret:''
  let partner,file,url,movie=null,seq=0,closed='',serial=0
  const chat=[],pending=new Map()
  let theme=0

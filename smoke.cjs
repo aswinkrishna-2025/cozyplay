@@ -3,7 +3,7 @@ const site=process.env.TEST_SITE
 const server=!site&&spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:'4317',PUBLIC_URL:'http://127.0.0.1:4317'}})
 if(server)server.stderr.pipe(process.stderr)
 ;(async()=>{
- const url=site||await new Promise(r=>server.stdout.once('data',b=>r(b.toString().trim().split(' ').pop())))
+ const url=site?new URL('watch.html',site).href:await new Promise(r=>server.stdout.once('data',b=>r(b.toString().trim().split(' ').pop())))
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try{
  const a=await browser.newPage({viewport:{width:1366,height:768}}),b=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
