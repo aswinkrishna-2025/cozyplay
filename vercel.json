@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "docs",
+  "redirects": [
+    { "source": "/docs", "destination": "/", "permanent": false },
+    { "source": "/docs/index.html", "destination": "/", "permanent": false },
+    { "source": "/docs/watch.html", "destination": "/watch.html", "permanent": false }
+  ]
+}

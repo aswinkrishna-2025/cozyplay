@@ -38,7 +38,9 @@ if(window.direct){
    try{
     const link=new URL($('joinLink').value.trim())
     const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
-    if(link.origin!==location.origin||![location.pathname,new URL("./",location.href).pathname].includes(link.pathname)||
+    const roots=[new URL('./',location.href).href,'https://aswinkrishna-2025.github.io/cozyplay/','https://cozyplay-seven.vercel.app/']
+    const validRoom=roots.some(root=>[root,root+'watch.html'].includes(link.origin+link.pathname))
+    if(!validRoom||
        !new RegExp('^#'+uuid+'[.]'+uuid+'$','i').test(link.hash))throw Error()
     history.replaceState(null,"",location.pathname+link.hash)
     location.reload()
